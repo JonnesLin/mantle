@@ -1,8 +1,8 @@
 # Measurements
 
 **What these numbers are.** They were measured in December 2026 with the engine that Mantle is written from, a package inside a fork of verl.
-Mantle has the same schedule and, but for what is noted at the end, the same kernels, and gives the same bits on CPU. Its own runs on GPUs
-are still to come; until then this file is a record of the predecessor.
+Mantle has the same schedule and, but for what is noted at the end, the same kernels, and gives the same bits on CPU. What was measured with
+Mantle itself stands under [Mantle's own runs](#mantles-own-runs).
 
 The machine, unless noted: eight H200 NVL (141 GB each) in two groups of four that are joined by NVLink, no fast link between the groups. The
 data: UltraChat conversations, loss on assistant turns only. MFU: the FLOPs of the model's matrix products (6 per weight and token for full
@@ -67,6 +67,33 @@ the others may be smaller; that was not measured.
   lower loss (27B: 0.8545 for all, 0.8701 for the upper half, 0.9319 for the upper quarter).
 - A bf16 export of merged adapters loses what is smaller than bf16's resolution: 1.2718 instead of 1.2643 for Qwen3-1.7B. Export merged models in
   fp32 (`checkpoint.export: fp32`), or keep the adapter.
+
+## Mantle's own runs
+
+The checks in [tests/gpu](../tests/gpu) pass on H200 NVL GPUs: every kernel against its formulas in float64, and 30 small trainings of a decoder, a
+model with Gated DeltaNets and a mixture of experts, against the same training on CPU in fp32 and against each other.
+
+Qwen3.5-9B with its real weights, one epoch on four GPUs in two groups, first with one engine and then with the other:
+
+| | tokens/s | peak memory | validation loss before and after |
+|---|---:|---:|---:|
+| Mantle | 30,749 | 82 GB | 1.4207, 0.8795 |
+| the predecessor | 30,699 | 86 GB | 1.4204, 0.8795 |
+
+### Without NVLink
+
+Eight H200 NVL whose only connection is PCIe, used as two groups of four; 64 conversations per step:
+
+| Model | | tokens/s | share of the peak |
+|---|---|---:|---:|
+| Qwen3.8-27B | full | 9,281 | 21.5% |
+| | LoRA r 16 | 15,821 | 24.4% |
+| Qwen3-14B | full | 28,968 | 37.0% |
+| | LoRA r 16 | 53,170 | 45.7% |
+| Qwen3.6-35B-A3B | full | 10,193 | 2.7% |
+
+Megatron Bridge trained the 27B at 7,640 tokens/s there, in the best of four layouts. A mixture of experts needs NVLink: the
+tokens' way to the experts and back is on the critical path.
 
 ## What is different in Mantle
 

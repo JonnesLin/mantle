@@ -13,7 +13,8 @@ Mantle 在一台机器的几张 GPU 上微调单卡放不下的语言模型。�
 [English](README.md) · [技术报告](report/mantle.pdf)（英文） · [核心想法](docs/design.zh.md) · [实测](docs/measurements.md)（英文）
 
 **现状**：Mantle 是把一个在 verl 分支里开发、实测过的引擎重写成独立的包。在 CPU 上对照过 transformers、PEFT 和 torch.optim.AdamW，结果和
-前身逐位相同；GPU 内核的源码用解释器执行检查过。**还没有在 GPU 上跑过**，本页的速度是前身的。
+前身逐位相同。在 H200 上，内核和它们代替的算子一致，小模型的训练和 CPU 上 fp32 的一致；Qwen3.5-9B 和前身在同样的卡上各训练一遍，验证损失相同，
+速度也相同。本页的速度是前身的，正在用 Mantle 重测。
 
 ![Mantle 的微调吞吐量，占 GPU 峰值的比例](docs/assets/throughput.png)
 
@@ -29,7 +30,7 @@ Halo 只用 bf16 训练，其余都保留 fp32 主权重和动量。各个框架
 
 ## 安装
 
-Python 3.10 以上，能互相访问显存的 NVIDIA GPU（组内用 NVLink；PCIe 能跑，速度没测过）。
+Python 3.10 以上，一台机器上能互相访问显存的 NVIDIA GPU。组内最好有 NVLink；只有 PCIe 也能跑，但[慢一些](docs/measurements.md#without-nvlink)。
 
 ```bash
 pip install -e .            # torch、transformers、safetensors、numpy、pyyaml

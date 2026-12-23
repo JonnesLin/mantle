@@ -14,8 +14,9 @@ GPUs, so the compute units stay free for the matrix products. The result is that
 [中文](README.zh.md) · [technical report](report/mantle.pdf) · [the ideas behind it](docs/design.md) · [measurements](docs/measurements.md)
 
 **Status.** Mantle is a rewrite, as a package of its own, of an engine that was developed and measured inside a fork of verl. On CPU it is checked
-against transformers, PEFT and torch.optim.AdamW, gives its predecessor's results bit for bit, and its GPU kernels have been executed by an
-interpreter. **It has not been run on a GPU yet**; the speeds on this page are the predecessor's.
+against transformers, PEFT and torch.optim.AdamW, and gives its predecessor's results bit for bit. On H200 GPUs its kernels agree with the
+operators they replace, small models train as they do on CPU in fp32, and Qwen3.5-9B trained side by side with the predecessor reached the same
+validation loss at the same speed. The speeds on this page are the predecessor's and are being measured again with Mantle.
 
 ![Fine-tuning throughput of Mantle, as a share of the GPUs' peak throughput](docs/assets/throughput.png)
 
@@ -32,7 +33,8 @@ run and what to keep in mind when comparing them.
 
 ## Install
 
-Python 3.10 or later, NVIDIA GPUs that can reach each other's memory (NVLink inside a group; PCIe works, but was not measured).
+Python 3.10 or later, and NVIDIA GPUs of one machine that can reach each other's memory. The groups should be joined by NVLink. Over PCIe alone
+Mantle works, but [slower](docs/measurements.md#without-nvlink).
 
 ```bash
 pip install -e .            # torch, transformers, safetensors, numpy, pyyaml
