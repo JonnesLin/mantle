@@ -68,8 +68,11 @@ def test_what_the_launcher_resolves(monkeypatch, tmp_path):
 def test_groups_from_the_topology(monkeypatch):
     def topology(cells):
         head = "\t" + "\t".join(f"GPU{i}" for i in range(len(cells))) + "\tCPU Affinity\n"
-        text = head + "".join(f"GPU{i}\t" + "\t".join(row) + "\t0-31\n" for i, row in enumerate(cells))
-        monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": text}))
+        text = {"topo": head + "".join(f"GPU{i}\t" + "\t".join(row) + "\t0-31\n" for i, row in enumerate(cells)),
+                "-L": "".join(f"GPU {i}: NVIDIA H200 NVL (UUID: GPU-{i}a{i}b-55)\n" for i in range(len(cells)))}
+        monkeypatch.setattr(launch.subprocess, "run", lambda command, **k: type("R", (), {"stdout": text[command[1]]}))
+
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
 
     def machine(n, size, fast="NV18", slow="SYS"):
         return [["X" if i == j else fast if i // size == j // size else slow for j in range(n)] for i in range(n)]
@@ -83,6 +86,12 @@ def test_groups_from_the_topology(monkeypatch):
     assert launch.fast_groups(6) is None and launch.fast_groups(4) == 4  # the first ranks only
     topology([["X" if i == j else "NV18" if (i - j) % 2 == 0 else "SYS" for j in range(4)] for i in range(4)])
     assert launch.fast_groups(4) is None  # 0 with 2 and 1 with 3: not neighbours
+    topology(machine(8, 4))
+    assert launch.gpus() == list(range(8)) and launch._count_gpus() == 8
+    for named, want, size in (("4,5,6,7", [4, 5, 6, 7], 4), ("2, 3,4,5", [2, 3, 4, 5], 2), ("GPU-5a,GPU-1a1b-55", [5, 1], None), ("0,9,1", [0], None), ("", [], None)):
+        monkeypatch.setenv("CUDA_VISIBLE_DEVICES", named)
+        assert launch.gpus() == want and launch._count_gpus() == len(want)
+        assert launch.fast_groups(len(want)) == size if want else True
 
 
 # ----------------------------------------------------------------------------------------------- data

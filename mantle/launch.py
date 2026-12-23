@@ -9,6 +9,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -55,6 +56,8 @@ def resolve(path, overrides=()):
         cfg["resume_dir"] = str(resume)
     cpu = cfg["launch"]["device"] == "cpu"
     procs = cfg["launch"]["procs"] = int(cfg["launch"]["procs"]) or (8 if cpu else _count_gpus())
+    if not procs:
+        raise SystemExit("mantle: no GPU is visible")
     size, how = cfg["engine"].get("group_size", "auto"), "engine.group_size"
     if size == "auto":  # the GPUs' NVLink groups when they are equal and divide the ranks, else 4 or all
         size, how = None if cpu else fast_groups(procs), "NVLink"
@@ -66,9 +69,25 @@ def resolve(path, overrides=()):
     return cfg, how
 
 
+def gpus():
+    """This run's GPUs in the order of its ranks, by nvidia-smi's numbers: all, or those that CUDA_VISIBLE_DEVICES names (nvidia-smi does not
+    look at it)."""
+    text = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, check=True).stdout
+    ids, named = re.findall(r"^GPU \d+:.*\(UUID: (GPU-[^)]+)\)", text, re.MULTILINE), os.environ.get("CUDA_VISIBLE_DEVICES")
+    if named is None:
+        return list(range(len(ids)))
+    found = []
+    for name in map(str.strip, named.split(",")):
+        match = [i for i, u in enumerate(ids) if name == str(i) or (name.startswith("GPU-") and u.startswith(name))]
+        if len(match) != 1:  # CUDA ignores the list, too, from the first entry on that names no GPU
+            break
+        found += match
+    return found
+
+
 def _count_gpus():
     try:
-        return len(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, check=True).stdout.strip().splitlines())
+        return len(gpus())
     except (OSError, subprocess.SubprocessError):
         import torch
 
@@ -76,9 +95,10 @@ def _count_gpus():
 
 
 def fast_groups(procs):
-    """GPUs per NVLink group when `nvidia-smi topo -m` shows the first `procs` GPUs as equal groups of neighbours joined by NVLink, with
-    more than one GPU per group; else None."""
+    """GPUs per NVLink group when `nvidia-smi topo -m` shows the GPUs of the first `procs` ranks as equal groups of neighbours joined by NVLink,
+    with more than one GPU per group; else None."""
     try:
+        mine = gpus()[:procs]
         text = subprocess.run(["nvidia-smi", "topo", "-m"], capture_output=True, text=True, check=True, timeout=30).stdout
     except (OSError, subprocess.SubprocessError):
         return None
@@ -87,9 +107,9 @@ def fast_groups(procs):
         cells = line.split()
         if cells and cells[0].startswith("GPU") and cells[0][3:].isdigit():
             rows[int(cells[0][3:])] = cells[1:]
-    if any(i not in rows or len(rows[i]) < procs for i in range(procs)):
+    if len(mine) < procs or any(g not in rows or len(rows[g]) <= max(mine) for g in mine):
         return None
-    first = [next(j for j in range(procs) if j == i or rows[i][j].startswith("NV")) for i in range(procs)]  # of i's group
+    first = [next(j for j in range(procs) if j == i or rows[mine[i]][mine[j]].startswith("NV")) for i in range(procs)]  # of i's group
     size = first.count(first[0])
     if size < 2 or procs % size or first != [i // size * size for i in range(procs)]:
         return None

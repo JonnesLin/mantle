@@ -20,6 +20,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab as tiny  # noqa: E402
 
+from mantle import launch  # noqa: E402
+
 GROW = {"hidden_size": 512, "intermediate_size": 1536, "num_hidden_layers": 4, "num_attention_heads": 8, "vocab_size": 8192, "max_position_embeddings": 8192,
         "head_dim": 64, "num_key_value_heads": 4, "linear_key_head_dim": 64, "linear_value_head_dim": 64, "linear_num_key_heads": 4, "linear_num_value_heads": 8,
         "num_experts": 32, "num_experts_per_tok": 4, "moe_intermediate_size": 256, "shared_expert_intermediate_size": 512}
@@ -62,7 +64,7 @@ def apart(a, b):
 
 
 def main():
-    gpus = len(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, check=True).stdout.strip().splitlines())
+    gpus = len(launch.gpus())
     lab, failures = None, 0
     names = sys.argv[2:] or ["qwen3", "qwen3_5", "qwen3_5_moe"]
     for name in names:
