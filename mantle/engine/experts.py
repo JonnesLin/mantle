@@ -421,6 +421,8 @@ def _deliver(sizes, seq, y, dw=None, reads=()):
         def copy(lanes):
             for name, t, cap in parts:
                 w = t.shape[1]
+                # (a copy that converts is a kernel of this GPU, and those cannot write there: Far)
+                assert t.dtype == lanes[name].dtype, f"lane {name}: {t.dtype} for {lanes[name].dtype}"
                 lanes[name][place * cap * w: (place * cap + n) * w].view(n, w).copy_(t, non_blocking=True)
 
         if not CUDA:

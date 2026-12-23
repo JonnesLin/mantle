@@ -216,7 +216,7 @@ def act_backward(gu, q, wrow):
     sig = torch.sigmoid(gate)
     silu = gate * sig
     h, dh = silu * up, wrow[:, None] * q
-    return torch.cat([dh * up * (sig * (1 + gate * (1 - sig))), dh * silu], dim=-1), wrow[:, None] * h, (q * h).sum(-1)
+    return torch.cat([dh * up * (sig * (1 + gate * (1 - sig))), dh * silu], dim=-1), wrow[:, None] * h, (_wide(q) * _wide(h)).sum(-1)
 
 
 def act_backward2(ga, gb, perm, q, wrow):

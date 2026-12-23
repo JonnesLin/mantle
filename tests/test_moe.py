@@ -57,6 +57,14 @@ def test_the_products(monkeypatch):
     assert torch.allclose(*(torch.autograd.grad(v, logits, d, retain_graph=True)[0] for v in (w, w2)), rtol=1e-10, atol=1e-13)
 
 
+def test_the_result_types_in_bf16():
+    """What a GPU sends to the others has the type of the lane it travels through: the gradient of the routing weights is fp32."""
+    gu, q, w = (torch.randn(shape, dtype=torch.bfloat16) for shape in ((6, 8), (6, 4), (6,)))
+    dgu, h, dw = operators.act_backward(gu, q, w)
+    assert (dgu.dtype, h.dtype, dw.dtype) == (torch.bfloat16, torch.bfloat16, torch.float32)
+    assert torch.allclose(dw.double(), operators.act_backward(gu.double(), q.double(), w.double())[2], rtol=0.05, atol=0.05)
+
+
 @pytest.mark.parametrize("parts", [[0.3, 0.7], [0.2, 0.0, 0.5, 0.3], [0.5, 0.25, 0.0]])
 def test_the_servers_tables(parts):
     """What a server makes of its group's pairs: every pair on its experts once, by expert, the peers' rows and its own apart."""
