@@ -82,18 +82,23 @@ Qwen3.5-9B with its real weights, one epoch on four GPUs in two groups, first wi
 
 ### Without NVLink
 
-Eight H200 NVL whose only connection is PCIe, used as two groups of four; 64 conversations per step:
+Eight H200 NVL whose only connection is PCIe, used as two groups of four, `micro_tokens: auto`; 64 conversations per step, 256 for LoRA on the
+mixture of experts:
 
 | Model | | tokens/s | share of the peak |
 |---|---|---:|---:|
-| Qwen3.8-27B | full | 9,281 | 21.5% |
-| | LoRA r 16 | 15,821 | 24.4% |
-| Qwen3-14B | full | 28,968 | 37.0% |
-| | LoRA r 16 | 53,170 | 45.7% |
-| Qwen3.6-35B-A3B | full | 10,193 | 2.7% |
+| Qwen3.8-27B | full | 9,333 | 21.6% |
+| | LoRA r 16 | 30,373 | 46.9% |
+| Qwen3-14B | full | 29,063 | 37.1% |
+| | LoRA r 16 | 53,971 | 46.4% |
+| a 32.8B model of Qwen3-32B's shape, random weights | full | 5,207 | 15.2% |
+| | LoRA r 16 | 23,763 | 46.8% |
+| Qwen3.6-35B-A3B | full | 8,862 | 2.4% |
+| | LoRA r 16 | 100,261 | 18.1% |
 
-Megatron Bridge trained the 27B at 7,640 tokens/s there, in the best of four layouts. A mixture of experts needs NVLink: the
-tokens' way to the experts and back is on the critical path.
+What counts here is how often a step moves the weights, that is the number of its micro-batches. LoRA has the memory for one micro-batch per step and
+comes close to its speed with NVLink. Megatron Bridge trained the 27B at 7,640 tokens/s on this machine, in the best of four layouts. Full fine-tuning of a
+mixture of experts needs NVLink: the tokens' way to the experts and back is on the critical path.
 
 ## What is different in Mantle
 
