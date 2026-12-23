@@ -9,7 +9,7 @@
     tied                           whether the input embedding and the output matrix are one tensor
     flops_per_token(mean_len)      of a training step, and the parameters in matrix products (utilisation, planning)
     backward_flops_below(i, mean_len)     what of it the backward pass through the layers below i costs
-    act_bytes_per_token()          what a token keeps for the backward pass (engine.micro_tokens = auto)
+    act_bytes_per_token(recompute)        what a token keeps for the backward pass (engine.micro_tokens = auto)
 
 `rt` is the engine (mantle/engine/__init__.py lists what a model may use of it). A layer is written with rt.linear for its matrix
 products, so that their weight gradients are written where the reduction reads them, and offers what one cheap kernel can

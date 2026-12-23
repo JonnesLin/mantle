@@ -261,10 +261,11 @@ def _widest():
     return max(site.k for site in SITES), max(site.hidden for site in SITES)
 
 
-def lane_bytes_per_token():
-    """What the lanes cost per token of the micro-batch (engine.micro_tokens = auto): x and y for forwards of up to twice as many (an
-    evaluation), g."""
-    return _widest()[1] * (2 + 1 + 2 * GROUP_SIZE) * torch.empty(0, dtype=DTYPE).element_size()
+def bytes_per_token():
+    """What expert parallelism costs per token of the micro-batch (engine.micro_tokens = auto): the lanes (x and y for forwards of up to twice
+    as many, an evaluation; g), and in the backward pass of a layer the group's x and g and the rows made of them, one per expert."""
+    k, h = _widest()
+    return h * (2 + 1 + 2 * GROUP_SIZE + 2 * GROUP_SIZE + 3 * k) * torch.empty(0, dtype=DTYPE).element_size()
 
 
 def init_lanes(cap):

@@ -8,8 +8,8 @@ import torch.distributed as dist
 
 from mantle.engine import experts
 from mantle.engine.machine import STATE, dev, rank
-from mantle.engine.settings import CUDA, FAMILY, MICRO_TOKENS, knob
-from mantle.engine.units import EXPERT_UNITS, LORA
+from mantle.engine.settings import CUDA, FAMILY, MICRO_TOKENS, RECOMPUTE, knob
+from mantle.engine.units import EXPERT_UNITS
 
 # After the first step (every lazy allocation has happened by then: cuBLAS handles, kernel modules, the peers' contexts on this
 # device) the allocator's cache is emptied and the rest of the device's memory is taken as one block and handed back to the
@@ -39,16 +39,17 @@ def make_arena():
 def resolve_micro():
     """The tokens per micro-batch (STATE["cap"]), and with them the buffers that depend on it. micro_tokens=auto: from the device
     memory that is free once the weights, the optimizer state and the buffers are in place (the smallest over the ranks) and
-    the family's estimate of what a token keeps for the backward pass, with a fifth to spare."""
+    what a token keeps for the backward pass. 5 GB are left to what the first step allocates for good (weights and gradients in
+    flight, the libraries), and 8% of the rest stay free."""
     cap = MICRO_TOKENS or 5500  # (auto on CPU)
     if not MICRO_TOKENS and CUDA:
         torch.cuda.synchronize()
         free = torch.tensor(float(torch.cuda.mem_get_info()[0] + torch.cuda.memory_reserved() - torch.cuda.memory_allocated()), device=dev)
         dist.all_reduce(free, op=dist.ReduceOp.MIN)
-        per = FAMILY.act_bytes_per_token() * (1.0 if LORA is not None else 1.15)  # full fine-tuning: the gradient products' temporaries
+        per = FAMILY.act_bytes_per_token(RECOMPUTE)
         if EXPERT_UNITS:
-            per += experts.lane_bytes_per_token()
-        cap = int(max(1024, min(65536, (float(free) - 4e9) * 0.8 / per))) // 256 * 256
+            per += experts.bytes_per_token()
+        cap = int(max(1024, min(65536, (float(free) - 5e9) * 0.92 / per))) // 256 * 256
         if rank == 0:
             print(f"micro_tokens auto: {cap} ({float(free) / 1e9:.1f} GB free per GPU after loading, about {per / 1e6:.1f} MB "
                   f"kept per token)", flush=True)

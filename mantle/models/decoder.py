@@ -220,11 +220,25 @@ class Decoder:
         """The backward pass through the first `first` layers with frozen weights."""
         return sum(2 * self._matmul(i) + 2 * self._attention(i, mean_len) for i in range(first))
 
-    def act_bytes_per_token(self):
-        """Measured on whole runs: the MLP's two projections, and 5.5 tensors of the hidden size per layer (10.5 in a model with Gated
-        DeltaNets), in bf16. Of a mixture of experts the projections of the token's k experts, those of the shared one and
-        its output."""
-        s = self.shape
-        wide = sum(2 * s.inter if i not in s.moe_layers else 2 * s.top_k * s.expert_inter + (2 * s.shared_inter + s.hidden if s.shared_inter else 0)
-                   for i in range(s.layers))
-        return 2 * (wide + s.layers * (10.5 if s.delta_layers else 5.5) * s.hidden)
+    def act_bytes_per_token(self, recompute):
+        """The tensors that a layer's backward pass reads, counted per token, in bf16: the two inputs of its norms; the projections of
+        the MLP (of a mixture those of the token's k experts, those of the shared one and its output); q, k, v and the output of
+        attention, with Qwen3.5's gate; a Gated DeltaNet's q, k, v, gate, output and what its recurrence keeps per chunk of 64
+        tokens. And once the temporaries of the layer that is being run. Within 4% of the peaks of ten models on H200s."""
+        s, total, widest = self.shape, 0, 0
+        for i in range(s.layers):
+            inter = s.top_k * s.expert_inter if i in s.moe_layers else s.inter
+            kept = 2 * s.hidden + 2 * inter + (2 * s.shared_inter + s.hidden if i in s.moe_layers and s.shared_inter else 0)
+            again = {1: 2 * s.hidden + (0 if i in s.moe_layers else inter), 2: 0}  # recompute = n: what is computed again from this level on
+            if i in s.delta_layers:
+                q, _, v = s.delta.split
+                kept += 2 * q + 3 * v + 68 * s.delta.value_heads
+                again[1] += v
+                again[2] += 2 * q + v
+            else:
+                q, k = s.heads * s.head_dim, s.kv_heads * s.head_dim
+                kept += (3 if s.gated else 2) * q + 2 * k
+                again[2] += (2 if s.gated else 1) * q + k
+            total += kept + sum(n for level, n in again.items() if recompute < level)
+            widest = max(widest, inter)
+        return 2 * (total + 4 * widest + s.hidden)

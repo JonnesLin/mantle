@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """The pieces that run without an engine: configuration, knobs, data, plans, schedule, checkpoint files, the chat template's targets."""
+import importlib.util
 import itertools
+import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -92,6 +95,20 @@ def test_groups_from_the_topology(monkeypatch):
         monkeypatch.setenv("CUDA_VISIBLE_DEVICES", named)
         assert launch.gpus() == want and launch._count_gpus() == len(want)
         assert launch.fast_groups(len(want)) == size if want else True
+
+
+def test_memory_per_token(tmp_path):
+    """What the family counts for engine.micro_tokens = auto, against the peaks measured on H200 GPUs, in MB per token."""
+    spec = importlib.util.spec_from_file_location("random_model", Path(__file__).resolve().parents[1] / "bench" / "random_model.py")
+    bench = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bench)
+    for name, layers, measured in (("qwen3.5-27b", 64, 9.26), ("qwen3.5-27b", 16, 2.42), ("qwen3.5-9b", 8, 0.92), ("qwen3-14b", 40, 4.77), ("qwen3-32b", 64, 10.74),
+                                   ("qwen3-32b", 16, 2.78), ("qwen3.5-35b-a3b", 40, 2.71), ("qwen3-30b-a3b", 48, 2.59)):
+        config = dict(bench.SHAPES[name], num_hidden_layers=layers)
+        (tmp_path / "config.json").write_text(json.dumps(config))
+        counted = [bench.FAMILIES[config["model_type"]]({"path": str(tmp_path)}).act_bytes_per_token(level) / 1e6 for level in (0, 1, 2)]
+        assert abs(counted[2] / measured - 1) < 0.04, (name, layers, counted[2], measured)
+        assert counted[0] > counted[1] > counted[2]
 
 
 # ----------------------------------------------------------------------------------------------- data

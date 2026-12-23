@@ -3,7 +3,7 @@
 another number of layers. The routers of a mixture of experts are spread out, so that the experts' loads are as uneven as a trained
 router makes them.
 
-    python bench/random_model.py <out dir> --like qwen3.5-35b-a3b|qwen3.5-27b|qwen3.5-9b|qwen3-1.7b|<config.json> [--layers n]
+    python bench/random_model.py <out dir> --like <a name in SHAPES>|<config.json> [--layers n]
         [--tokenizer <model dir>]        copy its tokenizer files
 """
 import argparse
@@ -21,6 +21,9 @@ Q35 = {"model_type": "qwen3_5_text", "architectures": ["Qwen3_5ForCausalLM"], "v
        "attention_bias": False, "attn_output_gate": True, "full_attention_interval": 4, "linear_conv_kernel_dim": 4, "linear_key_head_dim": 128, "linear_value_head_dim": 128,
        "tie_word_embeddings": False, "max_position_embeddings": 262144, "bos_token_id": 248044, "eos_token_id": 248044, "dtype": "bfloat16", "mamba_ssm_dtype": "float32",
        "rope_parameters": {"mrope_interleaved": True, "mrope_section": [11, 11, 10], "partial_rotary_factor": 0.25, "rope_theta": 10000000, "rope_type": "default"}}
+Q3 = {"model_type": "qwen3", "architectures": ["Qwen3ForCausalLM"], "vocab_size": 151936, "head_dim": 128, "hidden_act": "silu", "rms_norm_eps": 1e-6,
+      "attention_bias": False, "tie_word_embeddings": False, "rope_parameters": {"rope_theta": 1000000, "rope_type": "default"}, "max_position_embeddings": 40960,
+      "dtype": "bfloat16"}
 SHAPES = {
     "qwen3.5-9b": dict(Q35, hidden_size=4096, intermediate_size=12288, num_hidden_layers=32, num_attention_heads=16, num_key_value_heads=4, linear_num_key_heads=16,
                        linear_num_value_heads=32),
@@ -29,9 +32,12 @@ SHAPES = {
     "qwen3.5-35b-a3b": dict(Q35, model_type="qwen3_5_moe_text", architectures=["Qwen3_5MoeForCausalLM"], hidden_size=2048, num_hidden_layers=40, num_attention_heads=16,
                             num_key_value_heads=2, linear_num_key_heads=16, linear_num_value_heads=32, num_experts=256, num_experts_per_tok=8, moe_intermediate_size=512,
                             shared_expert_intermediate_size=512, router_aux_loss_coef=0.001),
-    "qwen3-1.7b": {"model_type": "qwen3", "architectures": ["Qwen3ForCausalLM"], "vocab_size": 151936, "hidden_size": 2048, "intermediate_size": 6144, "num_hidden_layers": 28,
-                   "num_attention_heads": 16, "num_key_value_heads": 8, "head_dim": 128, "hidden_act": "silu", "rms_norm_eps": 1e-6, "tie_word_embeddings": True,
-                   "rope_parameters": {"rope_theta": 1000000, "rope_type": "default"}, "max_position_embeddings": 40960, "dtype": "bfloat16"},
+    "qwen3-1.7b": dict(Q3, hidden_size=2048, intermediate_size=6144, num_hidden_layers=28, num_attention_heads=16, num_key_value_heads=8, tie_word_embeddings=True),
+    "qwen3-14b": dict(Q3, hidden_size=5120, intermediate_size=17408, num_hidden_layers=40, num_attention_heads=40, num_key_value_heads=8),
+    "qwen3-32b": dict(Q3, hidden_size=5120, intermediate_size=25600, num_hidden_layers=64, num_attention_heads=64, num_key_value_heads=8),
+    "qwen3-30b-a3b": dict(Q3, model_type="qwen3_moe", architectures=["Qwen3MoeForCausalLM"], hidden_size=2048, intermediate_size=6144, num_hidden_layers=48,
+                          num_attention_heads=32, num_key_value_heads=4, num_experts=128, num_experts_per_tok=8, moe_intermediate_size=768, decoder_sparse_step=1,
+                          mlp_only_layers=[], norm_topk_prob=True, router_aux_loss_coef=0.001),
 }
 
 
