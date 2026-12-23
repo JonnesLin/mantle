@@ -109,6 +109,10 @@ def test_token_store(tmp_path):
     assert (s.truncated, s.lens.tolist(), s.targets.tolist()) == (2, [4, 1, 4], [2, 0, 1])
     assert s.seq(0)[1].tolist() == [-100, 12, 13, -100] and s.seq(2)[1].tolist() == [-100, -100, 19, -100]
     assert s.refs(2).tolist() == [-7, -8, -9, 0]
+    s.check_vocabulary(22)  # the largest token is 21
+    with pytest.raises(SystemExit) as e:
+        s.check_vocabulary(21)
+    assert "token 21" in str(e.value) and "tokenizer" in str(e.value)
 
 
 # ----------------------------------------------------------------------------------------------- plans

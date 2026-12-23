@@ -42,6 +42,12 @@ class TokenStore:
             begin, end = self.offs[:-1], self.offs[:-1] + self.lens
             self.targets = c[end] - c[np.minimum(begin + 1, end)]
 
+    def check_vocabulary(self, size):
+        """Stop if the tokens cannot be this model's. The first million show it: a chat template's special tokens are the tokenizer's last."""
+        top = int(np.max(self.ids[:1 << 20], initial=0))
+        if top >= size:
+            raise SystemExit(f"data: the token store holds token {top}, but the model's vocabulary has {size} entries: prepare the data with this model's tokenizer")
+
     def seq(self, d):
         """(token ids, labels) of conversation d, int64: labels[i] is the token at i + 1 if that is a target, else -100."""
         o, n = int(self.offs[d]), int(self.lens[d])

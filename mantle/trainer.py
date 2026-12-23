@@ -61,6 +61,8 @@ class Run:
         longest = cfg["data"]["max_seq_len"] or self.cap
         self.train = data.TokenStore(cfg["data"]["train"], longest)
         self.val = data.TokenStore(cfg["data"]["val"], longest) if cfg["data"]["val"] else None
+        for store in filter(None, (self.train, self.val)):
+            store.check_vocabulary(rt.FAMILY.shape.vocab)
         self.batches = data.Batches(self.train.n, cfg["data"]["batch_docs"], cfg["data"]["seed"])
         self.total, self.start = total_steps(cfg, self.batches.per_epoch), rt.START_STEP
         stop = cfg["train"]["stop_at_step"]
