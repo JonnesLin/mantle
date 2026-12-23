@@ -1,0 +1,13 @@
+# LoRA: the base model frozen, adapters trained. The export is a PEFT adapter directory.
+out: runs/lora
+model: {path: /models/Qwen3-14B}
+data: {train: data/train, val: data/val, batch_docs: 64}
+train: {epochs: 2}
+optim: {lr: 1e-4, warmup_steps: 20, schedule: cosine}
+eval: {every_steps: 50, at_start: true}
+lora:
+  r: 16
+  alpha: 32
+  targets: all               # every linear layer of the layers, or names: [q_proj, v_proj]
+checkpoint:
+  export: adapter            # fp32: the model with the adapters merged in

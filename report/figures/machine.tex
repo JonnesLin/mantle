@@ -1,0 +1,23 @@
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+\begin{tikzpicture}[x=0.965cm,y=1cm]
+\foreach \g/\xo in {0/0,1/9.35} {
+  \draw[axisline,line width=0.7pt,rounded corners=4pt,fill=white] (\xo-0.25,-0.32) rectangle (\xo+5.65,2.66);
+  \node[anchor=north west] at (\xo-0.18,2.60) {\textbf{group \g}};
+  \draw[bridge,line width=1.6pt,line cap=round] (\xo+0.6,2.00) -- (\xo+4.8,2.00);
+  \node[anchor=south,text=inksoft] at (\xo+3.35,2.04) {NVLink, 131 GB/s per pair};
+  \foreach \q in {0,...,3} {
+    \pgfmathsetmacro{\x}{\xo+\q*1.4} \pgfmathtruncatemacro{\n}{\g*4+\q}
+    \draw[bridge,line width=1.6pt] (\x+0.6,1.46) -- (\x+0.6,2.00);
+    \fill[ink,rounded corners=2.5pt] (\x,0) rectangle (\x+1.2,1.48);
+    \node[anchor=north,text=white] at (\x+0.6,1.42) {\textbf{GPU \n}};
+    \foreach \i in {0,...,3} { \ifnum\i=\q \shade[left color=main,right color=mainlight] (\x+0.12+\i*0.24,0.62) rectangle ++(0.22,0.27); \else \fill[white!22!ink] (\x+0.12+\i*0.24,0.62) rectangle ++(0.22,0.27); \fi }
+    \pgfmathtruncatemacro{\own}{\q*2+\g}
+    \foreach \i in {0,...,7} { \ifnum\i=\own \fill[soft] (\x+0.12+\i*0.12,0.20) rectangle ++(0.105,0.27); \else \fill[white!22!ink] (\x+0.12+\i*0.12,0.20) rectangle ++(0.105,0.27); \fi }
+  }
+}
+\draw[axisline,line width=0.7pt,fill=track,rounded corners=4pt] (6.40,0.26) rectangle (8.35,1.60);
+\node[align=center] at (7.375,0.93) {\textbf{host memory}\\[1pt]25--38 GB/s\\per GPU};
+\draw[<->,>=stealth,bridge,line width=1.3pt] (5.70,0.93) -- (6.36,0.93); \draw[<->,>=stealth,bridge,line width=1.3pt] (8.39,0.93) -- (9.05,0.93);
+\shade[left color=main,right color=mainlight] (2.2,-0.96) rectangle ++(0.24,0.24); \node[anchor=west] at (2.50,-0.84) {bf16 weights stored by the GPU};
+\fill[soft] (8.7,-0.96) rectangle ++(0.24,0.24); \node[anchor=west] at (9.00,-0.84) {master weights and moments updated by the GPU};
+\end{tikzpicture}

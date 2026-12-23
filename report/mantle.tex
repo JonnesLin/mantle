@@ -1,0 +1,592 @@
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% The technical report. Build: tectonic report/mantle.tex   (or latexmk -xelatex)
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1in,top=1.05in]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{fontspec,amsmath,libertinus,microtype}
+\usepackage{booktabs,array,caption,tikz,titlesec,fancyhdr}
+\usepackage[most]{tcolorbox}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks,allcolors=link]{hyperref}
+\usepackage{xurl,needspace,fontawesome5}
+\usetikzlibrary{arrows.meta}
+\input{figures/style}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\headheight}{14pt}
+\let\plainsection\section \renewcommand{\section}{\Needspace{8\baselineskip}\plainsection}   % a heading stays with its text
+\clubpenalty=10000\widowpenalty=10000\displaywidowpenalty=10000
+\renewcommand{\topfraction}{0.92}\renewcommand{\textfraction}{0.06}\renewcommand{\floatpagefraction}{0.85}\setcounter{topnumber}{3}\setcounter{totalnumber}{5}
+\renewcommand{\arraystretch}{1.08}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}\renewcommand{\headrule}{\color{axisline}\hrule height \headrulewidth}
+\fancyhead[L]{\raisebox{-0.6mm}{\logo{3.9mm}}\hspace{1.8mm}\sffamily\bfseries\small\color{ink}Mantle}
+\fancyhead[R]{\sffamily\scriptsize\color{inksoft}Technical report, December 2026}
+\fancyfoot[C]{\sffamily\scriptsize\color{inksoft}\thepage}
+\fancypagestyle{first}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\sffamily\scriptsize\color{inksoft}\thepage}}
+
+\begin{document}
+\thispagestyle{first}
+\vspace*{-14mm}
+
+\begin{tcolorbox}[enhanced,colback=panelbg,boxrule=0pt,frame hidden,arc=3mm,left=8mm,right=8mm,top=7mm,bottom=6mm]
+{\logo{12.5mm}\hspace{4.5mm}\raisebox{1.2mm}{\sffamily\bfseries\fontsize{36}{36}\selectfont\color{ink}Mantle}\par}
+\vspace{4mm}
+{\sffamily\bfseries\fontsize{14.5}{19}\selectfont\color{ink}\raggedright Toward the Hardware Limit of Large Language Model Training\par}
+\vspace{3.5mm}
+{\sffamily\color{ink}\textbf{Jinhong Lin}\hspace{0.9em}\textcolor{inksoft}{Technical report, December 2026}\par}
+\vspace{1.6mm}
+{\sffamily\small\href{https://github.com/JonnesLin/mantle}{\textcolor{ink}{\faGithub}\hspace{0.45em}github.com/JonnesLin/mantle}\par}
+\vspace{4mm}
+{\small
+Fine-tuning a large language model on several GPUs rarely comes close to what these GPUs can deliver. On our machine, established frameworks reach 15\% to 36\% of the peak throughput with a 27B model. We present Mantle, a training
+engine that reaches 55\%, where a single GPU without any communication reaches 62\%. In Mantle, the layers of the model stream through the GPUs. The weights of a layer are gathered from the other GPUs shortly before the layer runs and are
+freed afterwards. While the backward pass continues with the layers below, the gradient of the layer is reduced and its new weights are computed and sent. All large transfers use the copy engines of the GPUs, which leaves the compute units to
+the matrix products. The result of the training is the same as that of AdamW with exact clipping of the global gradient norm. On eight H200 NVL GPUs, full fine-tuning reaches up to 60\% of the peak. A 27B model and a 35B mixture of experts
+train 1.5 times as fast as with NVIDIA's Megatron Bridge on the same machine, and the lead grows when optimizer steps are small.\par}
+\end{tcolorbox}
+
+\section{Introduction}
+
+Full fine-tuning of a 27-billion-parameter language model needs 54~GB for the weights in bf16 and another 324~GB for the optimizer AdamW, which keeps a master copy of the weights and two moments in fp32. This is more
+than any single GPU offers, so the model has to be distributed: by splitting each layer across GPUs (tensor parallelism), by assigning different layers to different GPUs (pipeline
+parallelism), or by storing the parameters in shards that are gathered before use (ZeRO~\cite{zero}, FSDP~\cite{fsdp}). All of these methods add communication. On our machine, which has two
+groups of four H200 GPUs and no fast link between the groups, frameworks that use them reach between 15\% and 36\% of the peak throughput of the GPUs with such a model (Appendix~\ref{sec:settings}).
+
+The work that a training step cannot avoid is its matrix products. Each weight matrix takes part in three of them, one in the forward pass and two in the backward pass, and the vendor's library
+computes them close to the maximum sustained speed of the GPU. The rest of the time goes into transfers of weights and gradients, parameter updates and elementwise operations.
+
+Mantle overlaps this work with the matrix products where possible and shortens it where not (Figure~\ref{fig:results}a). The order of the layers is known, so all transfers and updates are scheduled in advance and start as soon as their inputs are
+ready. A GPU holds the complete weights of only a few layers at a time, and the layers stream through the GPUs. GPUs that are connected by fast links form a group, and only gradient sums and new weights cross between groups. In a mixture of experts,
+either the expert weights are sent to the tokens or the tokens to the expert weights, whichever is faster. Between two matrix products, all elementwise operations are merged into one kernel. None of this changes the result of the training: the weights
+match those of a simple single-process version up to rounding.
+
+\begin{figure}[t]
+\begin{panel}{\pt{a}Transfers overlap with the computation}{48 ms of the backward pass of Qwen3.8-27B (layers 39 to 35 of 64), recorded on one of eight GPUs}
+\input{figures/timeline}
+\end{panel}
+\vspace{1.5mm}
+\begin{panel}{\pt{b}Fine-tuning throughput}{Share of the peak bf16 throughput, on eight H200 NVL GPUs unless noted. Models marked with r have random weights.}
+\input{figures/results}
+\end{panel}
+\caption{\textbf{(a)} The compute units are busy almost without pause, three quarters of the time with matrix products (purple). At the same time, the copy engines gather weights for the next layers, reduce the gradients of the previous ones and exchange data with the other group of GPUs (grey). Light purple marks all other kernels, including those that add up gradients.  \textbf{(b)} The peak is 835~TFLOP/s for an H200 NVL and 989~TFLOP/s for an H200 SXM. Appendix~\ref{sec:runs} lists the settings.}
+\label{fig:results}
+\end{figure}
+
+The individual ideas have precedents (Section~\ref{sec:related}). New in this work are their combination in a single schedule, a method to update weights during the backward pass while keeping gradient clipping exact (Section~\ref{sec:clip}), and
+measurements of how much time the individual sources of overhead cost (Sections~\ref{sec:climb} and~\ref{sec:lessons}).
+
+Full fine-tuning reaches 60\% of the peak with Qwen3-14B, 55\% with Qwen3.8-27B and 29\% with the mixture of experts Qwen3.6-35B-A3B (Figure~\ref{fig:results}b); LoRA reaches 51\% to 57\% with dense models. On the same machine, Mantle trains
+Qwen3.8-27B 1.52 times and Qwen3.6-35B-A3B 1.53 times as fast as Megatron Bridge (Section~\ref{sec:elsewhere}). The lead grows when optimizer steps are small. With a quarter of the tokens per step, Mantle loses 21\% of its throughput with the mixture of
+experts, while other frameworks lose 27\% to 71\% (Section~\ref{sec:moeresults}). In tests on CPU, the trained weights match a float64 reference, and models trained on GPUs have the same validation loss in the transformers library to within 0.0004
+(Section~\ref{sec:right}). Mantle can also serve as the training backend of verl~\cite{verl}, a framework for reinforcement learning (Section~\ref{sec:verl}).
+
+\section{Setup}
+\label{sec:setting}
+
+\subsection{Machine, models and data}
+
+Unless stated otherwise, we measured on a machine with eight NVIDIA H200 NVL GPUs, each with 141~GB of memory and a power limit of 600~W. NVLink bridges connect GPUs 0--3 with each other and GPUs 4--7 with each other. We call these sets \emph{groups}. Data between
+the groups has to pass through PCIe and the link between the two CPU sockets, which is 6 to 13 times slower (Table~\ref{tab:links}). Qwen3.5-9B was measured on a second machine, on four H200 SXM GPUs used as two groups of two.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrr}
+\toprule
+ & \hd{Within a group} & \hd{Between groups} \\
+\midrule
+NCCL all-gather (bus bandwidth) & 317 GB/s & 52 GB/s \\
+Copy from one GPU to another & 131 GB/s & 10 GB/s \\
+Copies from three GPUs to one at the same time & 400 GB/s & \\
+Copy through host memory, per GPU, with all eight GPUs active & & 25--38 GB/s \\
+\bottomrule
+\end{tabular}
+\caption{Measured bandwidth. The all-gather of NCCL, NVIDIA's library for communication between GPUs, runs among the four GPUs of a group (left) or among all eight GPUs (right).}
+\label{tab:links}
+\end{table}
+
+Most experiments use Qwen3.8-27B, which has 64 layers of width 5,120: 16 with attention and 48 with a Gated DeltaNet~\cite{gdn}, a recurrent alternative to attention. The data are 900 conversations from UltraChat with 1.1 million tokens, 1,241 per
+conversation on average and at most 3,808. In runs with a validation loss, 64 of them are held out. Several conversations are packed into one sequence without padding. Some models, marked with r, were run with random weights in the shape of a published
+model. This does not affect the throughput of dense models. In mixtures of experts, it spreads the tokens evenly over the experts, which made Qwen3.6-35B-A3B 4\% to 6\% faster.
+
+Unless stated otherwise, an optimizer step covers 64 conversations, about 10,000 tokens per GPU. A GPU processes its tokens in one or more \emph{micro-batches}, each with a forward and a backward pass, and the gradients of all micro-batches are added before
+the update. We use AdamW~\cite{adamw} with master weights and moments in fp32, compute in bf16, and clip the global gradient norm at 1. Throughput figures exclude the first four steps. Repeated runs in the same job differ by about 0.3\% for dense models and
+by up to 2\% for the mixture of experts.
+
+\subsection{Share of the peak}
+\label{sec:share}
+
+In addition to tokens per second, we report the share of the peak throughput of the GPUs, also known as model FLOPs utilisation~\cite{palm}:
+\begin{equation}
+\text{share of the peak} = \frac{\text{tokens per second}\times \text{FLOPs per token}}{\text{number of GPUs}\times \text{peak FLOP/s of a GPU}} .
+\end{equation}
+The FLOPs per token include matrix products and attention but no recomputation (Appendix~\ref{sec:flops}); for Qwen3.8-27B they amount to 154~GFLOP. The peak is the data-sheet value for dense bf16 products, 835~TFLOP/s for the H200 NVL.
+
+Even a perfect schedule stays well below 100\%. To find the upper bound for Qwen3.8-27B, we ran single layers of it on one GPU, without communication or recomputation. With 5,000 tokens and our kernels, they reach 62\% of the peak. Three quarters of this time
+are matrix products, which run at 667~TFLOP/s. When the GPU computes large square products without interruption, its power limit reduces them to 624~TFLOP/s, so there is little room for improvement in the products themselves.
+
+\section{Design}
+
+\subsection{Distribution of the model}
+\label{sec:groups}
+
+\begin{figure}[t]
+\begin{panel}{Distribution of a model}{Eight GPUs in two groups. The segments show which part of the model a GPU holds.}
+\input{figures/machine}
+\end{panel}
+\caption{Each group stores a complete copy of the bf16 weights (upper row), divided among its four GPUs. Master weights and moments (lower row) are divided among all eight GPUs.}
+\label{fig:machine}
+\end{figure}
+
+Figure~\ref{fig:machine} shows how a model is distributed over the GPUs. Every group stores a complete copy of the bf16 weights, and each GPU of the group holds a share of it. Weights are therefore gathered and gradients reduced within a group, over fast links.
+Master weights and moments exist only once, divided among all GPUs, and each GPU updates its own part. Between groups, only gradient sums and new weights are exchanged. The amount depends on the size of the model and not on the number of tokens.
+
+Other frameworks benefit from the same distribution. PyTorch FSDP2 is 1.8 times as fast with Qwen3.8-27B when each group holds a copy of the weights as when the weights are sharded over all eight GPUs.
+
+\subsection{Schedule of a step}
+\label{sec:step}
+
+\begin{figure}[t]
+\begin{panel}{One optimizer step on one GPU}{A model with four layers (1--4), an embedding (E) and an output head (H), trained with one micro-batch per step. Not to scale.}
+\input{figures/schedule}
+\end{panel}
+\caption{The main thread only starts the computation in the top row. Worker threads start the operations in the other rows, which overlap with it. When the backward pass reaches layer 2, the new weights of the output head and of layer 4 are already known.}
+\label{fig:schedule}
+\end{figure}
+
+Mantle represents a model as a sequence of \emph{units}: the embedding, the layers and the output head. Every step passes through the units forwards and then backwards, so it is known in advance when the weights of a unit will be needed and when its
+gradient will be complete. Figure~\ref{fig:schedule} shows the resulting schedule.
+
+The full weights of a unit are gathered from the other GPUs of the group two units ahead of the computation, once for the forward and once for the backward pass, and are freed after use. The backward pass of a unit writes all its weight gradients into one
+contiguous buffer. When the buffer is complete, each GPU of the group copies its share from the others and adds it up. In the last micro-batch of a step, the groups then exchange these sums, and the gradient of the unit is final. Its new weights are computed
+immediately and sent to the GPUs that store the same share in the other groups (Section~\ref{sec:clip}). In large models, the new weights of upper layers are sent after all gradients, because both use the slow link and the next step needs the upper layers
+last. The tokens of the next step are uploaded during the last backward pass of the current one.
+
+Six worker threads start these operations, each on its own CUDA stream. They also do all the waiting, so the main thread can start the computation without interruption. The transfers take about a third of the step time (Table~\ref{tab:traffic}), and almost
+all of it overlaps with the computation.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lcrr}
+\toprule
+ \hd{Received by one GPU} & \hd{Bytes} & \hd{Qwen3.8-27B} & \hd{Time} \\
+\midrule
+Weights from the group & $2m \cdot 2P\,(G-1)/G$ & 161 GB & 0.40 s \\
+Gradients from the group & $m \cdot 2P\,(G-1)/G$ & 81 GB & 0.20 s \\
+Gradient sums and new weights from other groups & $2 \cdot 2P\,(K-1)/(GK)$ & 13 GB & 0.45 s \\
+\midrule
+Sum & & 255 GB & 1.05 s \\
+Duration of the step & & & 3.3 s \\
+\bottomrule
+\end{tabular}
+\caption{Data received by one GPU per step, for $P$ parameters in bf16 (2 bytes), $G$ GPUs per group, $K$ groups and $m$ micro-batches. For Qwen3.8-27B, $P = 26.9$ billion, $G = 4$, $K = 2$ and $m = 2$. The times follow from the
+bandwidths in Table~\ref{tab:links}, 400~GB/s within a group and 30~GB/s between groups.}
+\label{tab:traffic}
+\end{table}
+
+\subsection{Transfers by copy engine}
+\label{sec:copies}
+
+NCCL performs its collectives with kernels that run on the compute units of the GPU and slow down the matrix products. A matrix product runs at 668~TFLOP/s alone, at 300 to 536~TFLOP/s during an NCCL
+all-gather, and at 666~TFLOP/s during plain copies of the same size. Such copies are carried out by the copy engines, separate hardware units of the GPU. During training, matrix products that overlapped with NCCL kernels took twice as long on average.
+
+Mantle therefore uses no collectives during a step. Each process makes two of its GPU buffers accessible to the other processes of the group (through CUDA's interface for sharing memory between processes): its share of the weights, and a ring buffer that receives the
+gradients of the backward pass. The other processes copy from these buffers directly. The processes coordinate through counters in shared memory. A process increments a counter when its GPU has completed an operation, and a
+worker thread waits for the counter before it starts a copy that depends on this operation.
+
+Data for the other group goes through host memory that the processes of both groups can access. The sender copies from its GPU to host memory, and the receiver copies from there to its own GPU. This is about three times as fast as a direct copy
+between GPUs of different groups (Table~\ref{tab:links}).
+
+\subsection{Updates during the backward pass}
+\label{sec:clip}
+
+The gradient of an upper layer is final long before the backward pass ends. Its update could start at that point, but gradient clipping stands in the way: the clipping coefficient depends on the norm of all gradients, which is known
+only at the end. Omitting clipping is not an alternative. With Qwen3.8-27B the training loss after 28 steps was then 1.00 instead of 0.85, because the gradient of the first step has a norm of about 240 and, without clipping,
+inflates the second moment of AdamW for about a hundred steps.
+
+Mantle solves this by speculation. As soon as the gradient $g$ of a unit is final, it computes the new weights under the assumption that the step will not be clipped,
+\begin{equation}
+\tilde w = \mathrm{bf16}\bigl(\mathrm{AdamW}(w, m, v, g)\bigr) ,
+\end{equation}
+and sends $\tilde w$ to the other groups. The master weights $w$ and the moments $m$ and $v$ are not changed yet. Once the norm is known, there are two cases. If it is below the clipping threshold, $\tilde w$ is correct. The next forward pass
+starts with it, and $w$, $m$ and $v$ are updated in the background. If the norm is above the threshold, the update is computed again with the clipped gradient. The result is identical to AdamW with exact clipping in both cases.
+
+Mantle does not speculate in the step after a clipped one. In a run of 56 steps, it speculated 41 times, and the assumption was correct 36 times. This raised the throughput of Qwen3.8-27B by 1.2\%.
+
+\subsection{Moving expert weights or tokens}
+\label{sec:moe}
+
+A matrix product needs its weights and its input on the same GPU. For dense layers, Mantle always moves the weights. A layer of Qwen3.8-27B has 0.8~GB of them, every token uses them all, and they can be gathered in advance. In a mixture
+of experts, each token uses only a few experts. The experts of one layer of Qwen3.6-35B-A3B occupy 1.6~GB, and a token uses 8 of 256. The alternative is to leave the experts on the GPUs that store them and to send the tokens
+there, which is known as expert parallelism. In this example, this moves only about 55~MB per GPU and micro-batch.
+
+Which of the two is faster depends on the number of expert parameters per layer divided by the number of tokens per micro-batch (Figure~\ref{fig:tradeoff}). Moving the tokens is faster when this ratio is high, and the break-even point lies
+between 26,000 and 47,000. Below it, moving weights is faster even though they are the larger amount of data, because weights can be gathered in advance and tokens cannot. Mantle selects the method by this ratio. With LoRA, it always moves the weights. Frozen experts have no gradients to reduce, which makes this method cheaper; moving the tokens was 4\% slower.
+
+\begin{figure}[t]
+\begin{panel}{Moving tokens instead of expert weights}{Change in the throughput of full fine-tuning. Models marked with r have random weights.}
+\input{figures/tradeoff}
+\end{panel}
+\caption{Effect of moving tokens for two mixtures of experts and two sizes of the micro-batch, 5,500 tokens and the maximum that fits into memory.}
+\label{fig:tradeoff}
+\end{figure}
+
+When tokens are moved, each of them is sent once to every GPU of the group instead of once per expert. With 8 experts per token, 90\% of the tokens need any given GPU anyway, and with one copy per expert, moving tokens was 6\% slower than moving weights.
+Since a layer has to wait for the GPU with the most work, Mantle measures the load of each expert on the first batches and distributes the experts accordingly. This reduces the highest load from 1.18 to 1.07 times the average.
+
+\subsection{Merged kernels and memory use}
+\label{sec:kernels}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrr}
+\toprule
+ & \hd{PyTorch operators} & \hd{Merged kernels} \\
+\midrule
+Residual addition and normalisation & 1.40 ms & 0.19 ms \\
+Normalisation of queries and keys, rotary embedding & 3.41 ms & 0.30 ms \\
+Gating in the MLP & 1.06 ms & 0.65 ms \\
+\midrule
+Throughput of Mantle & 35,542 tokens/s & 44,793 tokens/s \\
+\bottomrule
+\end{tabular}
+\caption{Effect of merged kernels for Qwen3-14B\textsuperscript{r}. The upper rows give the time of one forward and one backward call for 5,500 tokens.}
+\label{tab:kernels}
+\end{table}
+
+An elementwise operation takes as long as reading and writing its tensors. With standard PyTorch operators, the elementwise work between two matrix products consists of several operations that each pass over memory. Mantle replaces them by a single
+kernel for the forward pass and one for the backward pass, written in the kernel language Triton~\cite{triton}. This raises the throughput of Mantle by 26\% (Table~\ref{tab:kernels}). Matrix products use the vendor's library,
+attention uses FlashAttention~\cite{flashattention}, and the recurrence of the Gated DeltaNet uses flash-linear-attention~\cite{fla}.
+
+Mantle also avoids copies. Matrix products write weight gradients directly into the buffer from which they are reduced. The output head computes the loss and its gradient for one chunk of tokens at a time, so the logits of
+all tokens never have to be stored.
+
+A GPU stores only a share of the weights, which leaves enough memory for the activations, so layers do not have to be recomputed in the backward pass. Mantle recomputes only those activations that one inexpensive kernel can restore from stored tensors, such as the output of a
+normalisation. This costs 0.8\% of the step time and saves 13~GB per GPU. With this memory, Qwen3.8-27B runs two micro-batches per step instead of three.
+
+\subsection{LoRA}
+
+With LoRA~\cite{lora}, the weights of the base model are frozen. They are gathered as before but need no gradients, no master copy and no exchange between groups. The products with the low-rank matrices require few FLOPs, but each of them is an
+additional pass over memory. Mantle reduces the number of passes in two ways. Layers with the same input share one product with their low-rank matrices, which increases the throughput by 3.1\%. In the MLP, the low-rank terms are computed inside the
+merged kernels, which adds another 1.4\%. Adapters are stored in the format of the PEFT library. The variants rsLoRA and DoRA~\cite{dora} are supported as well.
+
+\section{Results}
+
+\subsection{Overview}
+\label{sec:dense}
+
+Among the dense models in Figure~\ref{fig:results}b, Qwen3-14B reaches the highest share of the peak because a whole step fits into one micro-batch. Qwen3.8-27B needs two micro-batches and spends additional time in the recurrence of
+the Gated DeltaNet. Qwen3-32B needs four micro-batches, because its optimizer state leaves less memory for activations.
+
+LoRA processes 1.4 to 1.5 times as many tokens per second as full fine-tuning. It omits a third of the matrix products, while the work around them remains the same. With the same number of micro-batches per step, its share of the peak is therefore lower.
+
+With small models the share of the peak is lower, 45\% for Qwen3-1.7B and 26\% for Qwen3-0.6B. These models also fit on a single GPU.
+
+\subsection{Comparison with Megatron Bridge}
+\label{sec:elsewhere}
+
+\begin{figure}[t]
+\begin{panel}{Mantle and Megatron Bridge}{Share of the peak throughput of the GPUs in full fine-tuning. The model marked with r has random weights.}
+\input{figures/bridge}
+\end{panel}
+\caption{Megatron Bridge as measured on our machine with our data (settings in Appendix~\ref{sec:settings}) and as published by NVIDIA~\cite{bridge27,bridge30}. The peak is 989~TFLOP/s for an H100 SXM and 2,500~TFLOP/s for a GB200 GPU.}
+\label{fig:elsewhere}
+\end{figure}
+
+Megatron Bridge~\cite{bridge} is NVIDIA's collection of models and training recipes for its Megatron-Core library~\cite{megatron}. We compare Mantle with our own measurements on the same machine and with the benchmarks that NVIDIA publishes for other GPUs (Figure~\ref{fig:elsewhere}).
+
+On our machine, Mantle is 1.52 times as fast as Megatron Bridge with Qwen3.8-27B and 1.53 times as fast with Qwen3.6-35B-A3B. Of the parallel layouts that we tried for Megatron Bridge, the fastest divides the layers into two pipeline stages, one per
+group. Only activations then have to cross the slow link.
+
+In NVIDIA's own benchmarks of Qwen3.8-27B, Megatron Bridge reaches 30\% of the peak on H100 GPUs and 33\% on GB200 GPUs, compared with 55\% for Mantle on H200 NVL GPUs. The step sizes are similar, 8,192 tokens per GPU in the benchmarks and
+about 10,000 in our runs. For Qwen3-30B-A3B the difference is smaller. NVIDIA reports 30\% with 262,000 tokens per GPU and step, and Mantle reaches 34\% with 40,000.
+
+With one copy of the weights per group, PyTorch FSDP2 reaches 29\% of the peak with Qwen3.8-27B. The Trainer of the Hugging Face transformers library, which is based on FSDP2, reaches 17\%.
+
+\subsection{Mixture of experts}
+\label{sec:moeresults}
+
+\begin{figure}[t]
+\begin{panel}{Four frameworks on the same machine}{Tokens per second on eight GPUs in full fine-tuning of Qwen3.6-35B-A3B}
+\input{figures/experts}
+\end{panel}
+\caption{Throughput for a large and a small optimizer step. Below each column is the precision of the moments; Halo also keeps its weights only in bf16. The factors in purple give the speed of Mantle relative to Megatron Bridge at the same precision.}
+\label{fig:experts}
+\end{figure}
+
+With 256 conversations per step, Mantle trains Qwen3.6-35B-A3B 1.53 to 1.56 times as fast as Megatron Bridge at the same precision of the moments (Figure~\ref{fig:experts}). The second-fastest framework at this step size is Halo~\cite{halo}, a training framework that saves memory by keeping the weights only in bf16. Mantle is 1.37 times as fast as Halo.
+
+With 64 conversations per step, Mantle is 1.65 times as fast as the next framework, Megatron Bridge. The smaller step reduces the throughput of Mantle by 21\%, compared with 27\% for Megatron Bridge, 50\% for Halo and 71\% for FSDP2. A smaller step
+reduces the computation, but every framework still has to transfer all weights and gradients.
+
+The mixture of experts reaches only half the share of the peak of the dense models. Its transfers grow with all 35 billion parameters, whereas the computation grows with the 3 billion that a token uses. With a width of 2,048 instead of the 5,120 of
+Qwen3.8-27B, elementwise and recurrent kernels also take a larger part of the time. With bf16 moments, a GPU is idle for 21\% of a step. Without this idle time, Mantle would reach about 39\% of the peak instead of 31\%.
+
+\subsection{Contribution of individual changes}
+\label{sec:climb}
+
+\begin{figure}[t]
+\begin{panel}{What individual changes contributed}{Share of the peak for Qwen3.8-27B after each change, in chronological order, and the difference in percentage points}
+\input{figures/climb}
+\end{panel}
+\caption{Development of the throughput. Each bar starts where the previous one ends. The version in the last row reaches 55.0\% in the run of Figure~\ref{fig:results}b. The dashed line marks the upper bound from Section~\ref{sec:share}.}
+\label{fig:climb}
+\end{figure}
+
+The change from NCCL to direct copies first reduced the throughput of Qwen3.8-27B from 36\% to 32\% of the peak (Figure~\ref{fig:climb}), because the copies from the three other GPUs of the group ran one after another. Running them at the same time raised it
+to 39\%.
+
+The largest later gains came from the output head and from removing unnecessary work. The output head multiplies the tokens with a matrix of 248,320 rows. Chunks of 512 tokens instead of 64 let these products run much closer to full speed and raised the
+throughput from 39\% to 43\%. The unnecessary work consisted mainly of zeros. By default, PyTorch's autograd creates tensors of zeros for gradients that do not exist, and Mantle added them to the actual gradients about a thousand times per step. Without them,
+and with less garbage collection, the throughput rose from 47\% to 51\%.
+
+Several other gains resulted from lower memory use. Each micro-batch gathers all weights twice, so a step with fewer and larger micro-batches causes less traffic. The memory savings reduced the number of micro-batches per step from four to three and
+then to two. Balancing also helps: the GPUs of a group advance layer by layer together, so the conversations of a step are distributed such that all of them have similar work.
+
+\subsection{Time breakdown}
+\label{sec:time}
+
+\begin{figure}[t]
+\begin{panel}{Use of the compute units during a step}{Share of the step time on one GPU}
+\input{figures/time}
+\end{panel}
+\caption{Time breakdown for three models. Triton kernels include the elementwise and the recurrent kernels. The mixture of experts was recorded with the method that moves expert weights; moving tokens reduces its idle time.}
+\label{fig:time}
+\end{figure}
+
+With dense models, a GPU spends about three quarters of a step on matrix products and is idle for 9\% of the time (Figure~\ref{fig:time}). We estimate that faster kernels for the remaining operations would gain at most 1\% to 2\%.
+
+Some idle time occurs between steps, where a profiler does not show it: the profiler waits for the GPU before it starts to record, and so removes the delay that it should measure. Timing every phase of every step reveals it. The main cause was the order in which transfers were queued (Section~\ref{sec:lessons}). On the four H200 SXM GPUs, correcting it made a 14-layer version of Qwen3.6-35B-A3B 15\% to 17\% faster and Qwen3.5-9B 7\% faster. 
+
+\section{Correctness}
+\label{sec:right}
+
+Many errors in a training system do not show up in the training loss~\cite{plumbline}. We therefore compare Mantle with independent implementations, first in complete training runs on CPU, then kernel by kernel, and finally with models that were trained on
+GPUs.
+
+On CPU, Mantle runs with shared files instead of shared GPU memory. The tests train small, randomly initialised models of all supported architectures for six steps in float64. The reference is the implementation in the transformers library, trained with
+PyTorch's AdamW in a single process. The resulting weights must agree up to rounding errors; as a measure of these, we take the change that occurs when the reference adds up the gradients of a batch in reverse order, and allow three times this amount. The tests
+cover groups of 1, 2, 4 and 8 processes, both methods for mixtures of experts, correct and incorrect speculation, and LoRA with PEFT as the reference. A run that is interrupted and resumed has to produce exactly the same bits as an uninterrupted one. To check
+the tests themselves, we introduce six deliberate errors, for example by skipping the exchange between groups, and verify that each is detected.
+
+The Triton kernels can be tested without a GPU as well. A small interpreter written in NumPy executes their source code, and the results are compared with reference formulas. It also reports errors that remain silent on a GPU, such as reads outside a tensor.
+
+After training on GPUs, we export the model, load it with the transformers library and evaluate it there. The validation loss agrees with that of Mantle to within 0.0004 (Table~\ref{tab:export}). The training loss can also be compared step by step, because
+three of the frameworks in Section~\ref{sec:moeresults} trained on identical batches (Figure~\ref{fig:loss}). Over 28 steps, the loss of Mantle differs from that of Megatron Bridge by 0.9\% on average and by 3.9\% at most. Two runs of Mantle with different
+micro-batch sizes differ from each other by the same amount (1.0\% on average, 3.9\% at most), which indicates that these differences are due to rounding in bf16.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{llrrr}
+\toprule
+ & & & \multicolumn{2}{c}{\hd{After training}} \\
+\cmidrule(l){4-5}
+ \hd{Model} & \hd{Trained} & \hd{Before training} & \hd{Mantle} & \hd{transformers} \\
+\midrule
+Qwen3.8-27B & all parameters, 2 epochs & 2.4250 & 0.8724 & 0.8724 \\
+Qwen3-14B & all parameters, 2 epochs & 1.2528 & 0.8999 & 0.9003 \\
+Qwen3.6-35B-A3B & all parameters, 1 epoch & 2.640 & 0.8407 & 0.8411 \\
+Qwen3.8-27B & LoRA, 1 epoch & 2.4250 & 0.8651 & 0.8650 \\
+Qwen3-14B & LoRA, 1 epoch & 1.2527 & 0.9805 & 0.9807 \\
+\bottomrule
+\end{tabular}
+\caption{Validation loss before and after training, computed by Mantle and, for the exported model, by the transformers library.}
+\label{tab:export}
+\end{table}
+
+\begin{figure}[t]
+\begin{panel}{Training loss on identical batches}{Full fine-tuning of Qwen3.6-35B-A3B with 64 conversations per step}
+\input{figures/loss}
+\end{panel}
+\caption{Training loss of three frameworks (top) and its relative difference from Megatron Bridge (bottom).}
+\label{fig:loss}
+\end{figure}
+
+\section{Distillation in verl}
+\label{sec:verl}
+
+The framework verl~\cite{verl} trains language models with reinforcement learning and distillation. Mantle can replace its training backend. We tested this with on-policy distillation~\cite{gkd}, in which a student model generates answers, a larger teacher model rates them, and
+the student is trained on the result. In each iteration, the inference engine vLLM generates the answers, Mantle updates the student, and the new weights are sent back to vLLM. 
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{llllr}
+\toprule
+ \hd{Student} & \hd{Trained} & \hd{Training backend} & \hd{Training time} & \hd{Memory} \\
+ & & & \hd{per iteration} & \hd{per GPU} \\
+\midrule
+Qwen3.5-9B & all parameters & data parallelism of verl & 21.4 s & 119 GB \\
+\ourrow & & \mantle & 23.6 s & 122 GB \\
+ & LoRA, rank 16 & FSDP2 and PEFT in verl & 40 s to 27 s & 119 GB \\
+\ourrow & & \mantle & 23 s to 11 s & 41 GB \\
+\ourrow Qwen3.8-27B & LoRA, rank 16 & \mantle & 21 s to 23 s & 91 GB \\
+\bottomrule
+\end{tabular}
+\caption{Distillation from Qwen3.8-27B as the teacher. The 9B student is trained on two GPUs and the 27B student on four. With LoRA, the time falls from the first to the last iteration because the answers of the student become shorter. The run with
+FSDP2 and PEFT ran out of memory in the fifth iteration. In the last row, student and teacher are the same model.}
+\label{tab:verl}
+\end{table}
+
+A 9B student fits on one GPU. When all its parameters are trained, the data parallelism of verl needs 9\% less time than Mantle (Table~\ref{tab:verl}), because it does not have to gather weights. With LoRA, Mantle takes about half as long as verl and uses a
+third of the memory. A 27B student does not fit on one GPU. With LoRA, it was trained on four GPUs while four others generated the answers, and an iteration took 52 to 55~s in total.
+
+\section{Implementation lessons}
+\label{sec:lessons}
+
+\subsection{Sources of idle time}
+
+Most of the idle time came from the order in which work was queued. At the start of a step, the token ids, a few kilobytes, were queued behind 8.6~GB of new weights at the same copy engine, and the GPU waited for up to 300~ms. Mantle avoids this by reading
+small tensors from host memory with a kernel instead of a copy. CUDA streams also share hardware queues, eight by default. When about eight streams were waiting for an event, unrelated streams stopped as well, so Mantle uses 32 queues and allows at most two
+pending large transfers per direction. In PyTorch, a copy from another GPU makes the receiving stream wait, and simultaneous copies from several GPUs need one stream each.
+
+Other pauses had nothing to do with the schedule. When the vendor's library encounters a new matrix shape, it may load a kernel and wait until the GPU is idle. The varying size of the last chunk in the output head caused such a pause of 64 to 74~ms in every
+micro-batch; padding the chunk to a multiple of 128 rows removes it. Allocating GPU memory takes about 0.5~s per gigabyte and happens whenever a micro-batch is larger than all previous ones. After the first step, Mantle reserves the remaining memory in one
+block. A full garbage collection in Python blocks all threads of a process while the other processes wait for its counters, which Mantle prevents by excluding existing objects from garbage collection after the second step. Processes also have to be bound to
+the CPU socket of their GPU. Without this, some GPUs started each step 60 to 150~ms late.
+
+\subsection{Silent errors}
+
+Some problems changed the trained model without stopping the training. If an optional package is missing, the Gated DeltaNet in the transformers library lets the first three tokens of a packed conversation see the end of the previous one. The loss of
+Qwen3.8-27B on the first batch was then 2.83 instead of 3.45, and an error that lowers the loss is easy to overlook.
+
+Training in pure bf16 can fail as well. At a learning rate of $10^{-5}$, most updates are smaller than half the spacing between adjacent bf16 numbers and are rounded away~\cite{bf16}. Without fp32 master weights, the training loss of Qwen3.6-35B-A3B after 18
+steps was 0.86 instead of 0.53. Merging a LoRA adapter into bf16 weights has a similar effect.
+
+One error could only occur on GPUs. The clipping coefficient was a local variable, and its memory was reused before the update on another stream had read it. The model then hardly learned, but only if an evaluation followed each step. It was found by comparing
+a resumed with an uninterrupted run.
+
+\section{Negative results}
+\label{sec:negative}
+
+Several ideas did not improve Mantle. With the optimizer state in host memory, each step of Qwen3.8-27B took two seconds longer, because the copies over PCIe use the same copy engines as the copies between GPUs. Reserving compute units for the matrix products
+did not protect them from NCCL: a product still lost 21\% of its speed during an all-gather, and the throughput of Mantle fell. Gathering weights further ahead, a larger gradient buffer and larger chunks in the output head changed the throughput by less than
+0.5\%.
+
+There was also little to gain from more specialised kernels. A custom kernel for the matrix products of the experts was 6.8\% slower than the one in PyTorch. Prefetching data into the on-chip memory of the GPU is something that the vendor's matrix products and
+FlashAttention already do, and for the remaining kernels it would save 0.4\% of a step.
+
+For LoRA, the low-rank matrices can be merged into the base weights as extra rows and columns. This removes two of the four additional passes over memory, but the enlarged matrix products are slower, and there was no net gain. With adapters in the upper layers
+only, each step is up to 1.7 times as fast. After the same training time, however, Qwen3.8-27B had a lower loss with adapters in all layers (0.8545) than in the upper half (0.8701) or the upper quarter (0.9319).
+
+\section{Limitations}
+
+Mantle runs on one machine; transfers over a network are not implemented. The comparisons with other frameworks were made on a machine with a slow link between two groups of GPUs. Part of the advantage of Mantle comes from sending less data over this link, so
+it is likely to be smaller when NVLink connects all GPUs.
+
+Each group must be able to store the bf16 weights, and all GPUs together the master weights and moments. The largest dense model that we have trained on this machine has 33 billion parameters. A conversation cannot be longer than a micro-batch and is truncated
+otherwise. The supported models are Llama, Mistral, Qwen2, Qwen3, and Qwen3.5 with its successors of the same architecture (Qwen3.6 and Qwen3.8), including mixtures of experts, and the kernels require NVIDIA GPUs. In verl, Mantle supports on-policy
+distillation but not the losses of reinforcement learning.
+
+\section{Related work}
+\label{sec:related}
+
+MegaTrain~\cite{megatrain}, SlideDP~\cite{slidedp} and NexTron~\cite{nextron} also stream layers through GPUs. They store weights and optimizer state in host memory, load each layer when it is needed and update parameters on the CPU, with the goal of training
+models that exceed the memory of the GPUs. Mantle keeps all state on the GPUs, which limits the size of the model but avoids transfers of the optimizer state.
+
+Updates during the backward pass were introduced by Optimizer Fusion~\cite{optfusion} to improve data locality and by LOMO~\cite{lomo} to save memory. The FSDP implementation in Fire-Flyer~\cite{fireflyer} also distributes the optimizer step over the backward
+pass. The schedule of Mantle is based on LayerStream~\cite{layerstream}, which updates each layer on the GPU as soon as its gradient is final but does not support clipping of the global norm. SuperOffload~\cite{superoffload} performs the update on the CPU
+before the norm is known and reverts it if the step has to be clipped. Mantle speculates only on the new weights, so nothing has to be reverted.
+
+Fire-Flyer also performs reductions on the CPU to keep the compute units of the GPU free, and since version 2.28, NCCL can use copy engines for all-gathers, but not for reductions~\cite{ncclce}. MiCS~\cite{mics}, ZeRO++~\cite{zeropp} and the hybrid sharding of
+PyTorch FSDP store one copy of the weights per group of GPUs, as Mantle does. For mixtures of experts, Janus~\cite{janus} introduced moving expert weights instead of tokens and gives a formula to choose between them, and RelayMoE~\cite{relaymoe} compares the
+volume of both when training starts. Mantle uses a similar criterion with a measured threshold.
+
+Merged Triton kernels and a loss that is computed in chunks are also part of Liger~\cite{liger}, and RunLoRA~\cite{runlora} optimises the order of the matrix products in LoRA. Our tests are close in spirit to TTrace~\cite{ttrace}, which compares distributed
+training with a single-device reference and measures the tolerance, and to Plumbline~\cite{plumbline}, which verifies its checks with injected errors.
+
+\section{Conclusion}
+
+Most of the work around the matrix products of a training step can be overlapped with them. On a machine with two groups of GPUs and a slow link between them, this raised the throughput of full fine-tuning of Qwen3.8-27B from 36\% to 55\% of the peak, where a single GPU without communication reaches
+62\%. Mantle is 1.5 times as fast as Megatron Bridge on this machine. The largest gains came from larger matrix products in the output head, from the removal of redundant work, and from copy engines instead of NCCL. 
+
+Mantle is licensed under MITNC-1.0.
+
+\bibliographystyle{unsrtnat}
+{\small\bibliography{mantle}}
+
+\appendix
+\section{Counting FLOPs}
+\label{sec:flops}
+
+The number of FLOPs per token is
+\begin{equation}
+F = 6\,P + 6 \sum_{\text{attention layers}} h\, d\, \bar L ,
+\end{equation}
+where $P$ is the number of weights that take part in the matrix products of a token, $h$ is the number of attention heads, $d$ their dimension, and $\bar L$ the mean length of a conversation (1,241 tokens).
+
+$P$ includes all projections, the MLP and the output head and, for a mixture of experts, the router, the shared expert and the experts that the token uses. Each weight costs two FLOPs in the forward and four in the backward pass. With LoRA, a frozen weight costs
+only two in the backward pass, because no gradient is computed for it. In attention, each pair of a token and an earlier token costs $4hd$ FLOPs in the forward and twice as much in the backward pass, and a token has $\bar L/2$ earlier tokens on average. The
+embedding, which is a table lookup, elementwise operations, the recurrence of the Gated DeltaNet and any recomputation are not counted.
+
+The result is 85~GFLOP per token for Qwen3-14B, 154 for Qwen3.8-27B, 48 for Qwen3.5-9B, 18 for Qwen3.6-35B-A3B and 20 for Qwen3-30B-A3B. For the benchmarks published by NVIDIA, we divide the FLOP/s stated there by the peak of the GPU.
+
+\section{Settings of our runs}
+\label{sec:runs}
+
+Table~\ref{tab:runs} lists the settings for Figure~\ref{fig:results}. All other settings are those of Section~\ref{sec:setting}.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llrrrr}
+\toprule
+ \hd{Model} & \hd{Trained} & \hd{Conversations} & \hd{Token limit per} & \hd{Micro-batches} & \hd{Peak memory} \\
+ & & \hd{per step} & \hd{micro-batch} & \hd{per step} & \hd{per GPU} \\
+\midrule
+Qwen3-14B & all parameters & 64 & 12,800 & 1 & 100 GB \\
+Qwen3.8-27B & all parameters & 64 & 5,500 & 2 & 141 GB \\
+Qwen3-32B\textsuperscript{r} & all parameters & 64 & 2,800 & 4 & 129 GB \\
+Qwen3.6-35B-A3B & all parameters & 256 & 12,800 & 4 & 138 GB \\
+Qwen3-30B-A3B\textsuperscript{r} & all parameters & 256 & automatic & -- & 131 GB \\
+Qwen3-14B & LoRA & 64 & 20,736 & 1 & 62 GB \\
+Qwen3.8-27B & LoRA & 64 & 5,500 & 2 & 77 GB \\
+Qwen3-32B\textsuperscript{r} & LoRA & 64 & -- & 1 & 134 GB \\
+Qwen3.6-35B-A3B\textsuperscript{r} & LoRA & 256 & automatic & 2 & 95 GB \\
+Qwen3.5-9B & all parameters & 64 & 13,824 & 2 & 101 GB \\
+\bottomrule
+\end{tabular}
+\caption{Settings of the runs in Figure~\ref{fig:results}. ``Automatic'' means that Mantle chose the limit based on the available memory.}
+\label{tab:runs}
+\end{table}
+
+\section{Settings of the framework comparison}
+\label{sec:settings}
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{llr}
+\toprule
+\hd{Framework} & \hd{Layout} & \hd{Tokens/s} \\
+\midrule
+\multicolumn{3}{l}{\textit{Qwen3.6-35B-A3B, 256 conversations per step}} \\[1pt]
+Megatron Bridge 0.6.2 & eight-way expert parallelism (default) & 27,854 \\
+ & two pipeline stages, four-way expert parallelism & 60,065 \\
+ & the same with grouped matrix products & 69,998 \\
+ & the same with bf16 moments in addition & 72,641 \\
+Halo 1.3.1 & weights sharded over eight GPUs (default) & 64,655 \\
+ & one copy of the weights per group & 77,994 \\
+PyTorch FSDP2 & weights sharded over eight GPUs & 51,048 \\
+\midrule
+\multicolumn{3}{l}{\textit{Qwen3.8-27B, 64 conversations per step}} \\[1pt]
+Megatron Bridge 0.6.2 & two pipeline stages, four-way tensor parallelism & 15,677 \\
+PyTorch FSDP2 & weights sharded over eight GPUs & 6,817 \\
+ & one copy of the weights per group & 12,368 \\
+ & the same with compiled layers & 12,512 \\
+Hugging Face Trainer & weights sharded over eight GPUs & 6,548 \\
+ & one copy of the weights per group & 7,456 \\
+\bottomrule
+\end{tabular}
+\caption{Layouts of the other frameworks on our machine and their throughput on eight GPUs.}
+\label{tab:layouts}
+\end{table}
+
+Table~\ref{tab:layouts} lists the layouts that we compared. All frameworks used the data and, unless noted, the training settings of Section~\ref{sec:setting}. Compiled kernels were cached before the measurement.
+
+For Qwen3.6-35B-A3B, the learning rate was $10^{-5}$. Megatron Bridge ran on Megatron-Core 0.19.2 in a minimal training loop with its own model, weight conversion and recipe options; grouped matrix products are an option of NVIDIA's Transformer Engine library.
+Halo ran with its own training script, which keeps weights and moments in bf16. To give each group a copy of the weights, we started it as two separate four-GPU nodes. With 64 conversations per step, recomputing only every second layer made it another 5\%
+faster. PyTorch FSDP2 cannot store one copy of the weights per group, because the fp32 master weights leave too little memory. Mantle used a token limit of 12,800 per micro-batch, and the groups exchanged gradients after every micro-batch. Its peak memory per
+GPU was 138~GB with 256 conversations per step, 133~GB with 64, and 126~GB with bf16 moments.
+
+For Qwen3.8-27B, Megatron Bridge was started through verl. Four-way tensor parallelism with one copy of the model per group ran out of memory. PyTorch FSDP2 ran in a minimal training loop with the loss function of the Liger library and recomputed all layers.
+The Hugging Face Trainer used FSDP2 and packed conversations.
+
+\end{document}

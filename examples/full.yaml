@@ -1,0 +1,13 @@
+# Full fine-tuning of a dense model: mantle train examples/full.yaml model.path=... data.train=...
+out: runs/full
+model: {path: /models/Qwen3-14B}
+data:
+  train: data/train          # mantle prepare --train-on assistant
+  val: data/val
+  batch_docs: 64             # conversations per optimizer step, all GPUs together
+train: {epochs: 2}
+optim: {lr: 1e-5, warmup_steps: 20, schedule: cosine, weight_decay: 0.01, clip: 1.0}
+eval: {every_steps: 50, at_start: true}
+checkpoint:
+  every_minutes: 30
+  keep_last: 1

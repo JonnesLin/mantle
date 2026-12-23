@@ -1,0 +1,48 @@
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% The report's look: colours, headings, captions, the panels that figures stand in, the logo.
+\definecolor{ink}{HTML}{2B2340}
+\definecolor{inksoft}{HTML}{6E667F}
+\definecolor{panelbg}{HTML}{F6F2FD}
+\definecolor{hair}{HTML}{E3DBF3}
+\definecolor{axisline}{HTML}{C5B9DF}
+\definecolor{main}{HTML}{8567D8}        % Mantle
+\definecolor{maindeep}{HTML}{7455CB}
+\definecolor{mainlight}{HTML}{CAB7FA}
+\definecolor{soft}{HTML}{CDBBF7}        % its second colour: LoRA, other kernels, the forward pass
+\definecolor{bridge}{HTML}{5F6371}      % Megatron Bridge; transfers
+\definecolor{other}{HTML}{CBCAD6}       % other frameworks
+\definecolor{track}{HTML}{DFD6F1}
+\definecolor{link}{HTML}{5F46A3}
+
+\setsansfont{SourceSansPro}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-RegularIt,BoldItalicFont=*-BoldIt]
+\titleformat{\section}{\sffamily\bfseries\Large\color{ink}}{\textcolor{main}{\thesection}}{0.7em}{}
+\titleformat{\subsection}{\sffamily\bfseries\large\color{ink}}{\textcolor{main}{\thesubsection}}{0.6em}{}
+\titleformat{\paragraph}[runin]{\sffamily\bfseries\color{ink}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{3.2ex plus 1ex minus .2ex}{1.4ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{2.6ex plus 1ex minus .2ex}{1.0ex plus .2ex}
+\titlespacing*{\paragraph}{0pt}{1.6ex plus .6ex minus .2ex}{0.7em}
+\DeclareCaptionLabelSeparator{bar}{\hspace{0.45em}\textcolor{main}{\rule[-0.18ex]{1pt}{1.7ex}}\hspace{0.45em}}
+\captionsetup{font=small,labelfont={sf,bf,color=ink},labelsep=bar,skip=6pt,justification=justified,singlelinecheck=false}
+
+\newtcolorbox{panel}[2]{enhanced,colback=panelbg,boxrule=0pt,frame hidden,arc=2.4mm,left=4mm,right=4mm,top=3mm,bottom=2.6mm,
+  before upper={{\sffamily\bfseries\color{ink}#1\par}\vspace{0.2mm}{\sffamily\scriptsize\color{inksoft}#2\par}\vspace{2.4mm}\centering}}
+\newcommand{\pt}[1]{\textcolor{main}{#1}\hspace{0.5em}}   % the letter of a panel
+\tikzset{every picture/.style={text=ink,font=\sffamily\scriptsize}}
+\tikzset{on panel/.style={fill=panelbg,inner sep=1.3pt}}
+
+% horizontal bars, round at the data's end: x of the baseline, y of the middle, length, thickness [, colour]
+\newcommand{\barpath}[4]{(#1,{#2-#4/2}) -- ({#1+#3-0.07},{#2-#4/2}) arc[start angle=-90,end angle=0,radius=0.07] -- ({#1+#3},{#2+#4/2-0.07})
+  arc[start angle=0,end angle=90,radius=0.07] -- (#1,{#2+#4/2}) -- cycle}
+\newcommand{\barh}[5]{\fill[#5] \barpath{#1}{#2}{#3}{#4};}
+\newcommand{\barm}[4]{\shade[left color=maindeep,right color=mainlight] \barpath{#1}{#2}{#3}{#4};}
+\newcommand{\barsoft}[4]{\shade[left color=mainlight!80!main,right color=soft!75!white] \barpath{#1}{#2}{#3}{#4};}
+% columns: x of the middle, height, width
+\newcommand{\colpath}[3]{({#1-#3/2},0) -- ({#1-#3/2},{#2-0.07}) arc[start angle=180,end angle=90,radius=0.07] -- ({#1+#3/2-0.07},{#2}) arc[start angle=90,end angle=0,radius=0.07] -- ({#1+#3/2},0) -- cycle}
+
+% the logo: crust, mantle and core, folded into an M; drawn in a unit square
+\newcommand{\fold}[2]{(0,#1) -- (0.25,{#1+0.36}) -- (0.5,{#1+0.10}) -- (0.75,{#1+0.36}) -- (1,#1) -- (1,{#1-#2}) -- (0.75,{#1+0.36-#2}) -- (0.5,{#1+0.10-#2}) -- (0.25,{#1+0.36-#2}) -- (0,{#1-#2}) -- cycle}
+\newcommand{\logo}[1]{\begin{tikzpicture}[x=#1,y=#1,baseline=0pt]\fill[ink] \fold{0.64}{0.13}; \shade[left color=maindeep,right color=main!55!mainlight] \fold{0.44}{0.27}; \fill[soft!75!main] \fold{0.10}{0.13};\end{tikzpicture}}
+\newsavebox{\logobox}\AtBeginDocument{\sbox{\logobox}{\logo{2.7mm}}}
+\newcommand{\mantle}{\raisebox{-0.35mm}{\usebox{\logobox}}\hspace{0.8mm}\textbf{Mantle}}
+\newcommand{\hd}[1]{{\sffamily\bfseries\footnotesize #1}}   % a table's head
+\newcommand{\ourrow}{\rowcolor{main!8}}

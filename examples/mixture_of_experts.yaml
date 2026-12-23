@@ -1,0 +1,12 @@
+# Full fine-tuning of a mixture of experts. The state of all parameters is on the GPUs while a token uses few of them, so memory is
+# short: gradients cross between the groups in every micro-batch, which saves a second set of sums. Large steps pay off.
+out: runs/moe
+model: {path: /models/Qwen3.6-35B-A3B}
+data: {train: data/train, val: data/val, batch_docs: 256}
+train: {epochs: 1}
+optim: {lr: 1e-5, warmup_steps: 10, schedule: cosine}
+checkpoint:
+  moments: bf16              # 280 instead of 420 GB
+engine:
+  exchange: micro
+  # moments: bf16            # more room, and faster; changes the numbers

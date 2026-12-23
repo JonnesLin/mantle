@@ -1,0 +1,21 @@
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+\begin{tikzpicture}[x=0.112cm,y=1cm]
+\foreach \v in {0,20,...,100} { \draw[hair] (\v,0.34) -- (\v,-1.62); \node[anchor=north,text=inksoft] at (\v,-1.62) {\v\%}; }
+% name / matrix products / attention / Triton kernels / other operators / idle: cumulative ends
+\foreach \t/\a/\b/\c/\d/\e/\pa/\pc/\pe [count=\i from 0] in {
+  {Qwen3-14B\textsuperscript{r}}/77.0/83.9/89.2/90.6/100/77/{}/9,
+  {Qwen3.8-27B}/74.4/76.4/88.6/90.7/100/74/12/9,
+  {Qwen3.6-35B-A3B\textsuperscript{r}}/32.5/35.5/68.7/75.5/100/32/33/25} {
+  \pgfmathsetmacro{\y}{-\i*0.64}
+  \node[anchor=east] at (-1,\y) {\t};
+  \shade[left color=maindeep,right color=main!70!mainlight] (0,{\y-0.21}) rectangle ({\a-0.3},{\y+0.21});
+  \fill[ink] (\a,{\y-0.21}) rectangle ({\b-0.3},{\y+0.21});
+  \fill[soft] (\b,{\y-0.21}) rectangle ({\c-0.3},{\y+0.21});
+  \fill[bridge] (\c,{\y-0.21}) rectangle ({\d-0.3},{\y+0.21});
+  \fill[track] (\d,{\y-0.21}) rectangle (\e,{\y+0.21});
+  \node[text=white,anchor=west] at (0.5,\y) {\textbf{\pa\%}};
+  \node[text=ink,anchor=west] at ({\b-0.1},\y) {\ifx\pc\empty\else\textbf{\pc\%}\fi};
+  \node[text=ink,anchor=west] at ({\d-0.1},\y) {\textbf{\pe\%}};
+}
+\foreach \x/\c/\t in {0/main/{matrix products},24/ink/{attention},41/soft/{Triton kernels},61/bridge/{other operators},83/track/{idle}} { \fill[\c] (\x,0.62) rectangle ++(2.0,0.22); \node[anchor=west] at ({\x+2.3},0.73) {\t}; }
+\end{tikzpicture}

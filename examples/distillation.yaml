@@ -1,0 +1,9 @@
+# On-policy distillation: conversations that the student has sampled, with the teacher's log-probability of every token (ref.npy in the
+# token store, one float32 per token).
+out: runs/distillation
+model: {path: /models/student}
+data: {train: data/sampled, batch_docs: 64}
+optim: {lr: 5e-6, schedule: constant}
+loss:
+  mode: pg_k1
+  clamp: 10.0

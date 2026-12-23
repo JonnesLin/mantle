@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mantle"
+version = "0.1.0"
+description = "Trains language models on the GPUs of one machine by streaming them, layer by layer"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Jinhong Lin" }]
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
+dependencies = ["torch>=2.10", "numpy", "safetensors", "transformers>=5.0", "pyyaml"]
+
+[project.optional-dependencies]
+gpu = ["triton", "flash-attn", "flash-linear-attention"]
+test = ["pytest", "peft"]
+
+[project.scripts]
+mantle = "mantle.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["mantle*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 160
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = [
+    "B023",   # functions defined in a loop, used in that iteration
+    "B905",   # zip without strict
+    "E501",
+    "E731",   # lambdas with a name
+    "UP015",
+]
+
+[tool.ruff.lint.isort]
+no-lines-before = ["local-folder"]
