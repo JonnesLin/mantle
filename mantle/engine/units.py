@@ -104,17 +104,17 @@ if LORA is not None and FAMILY.tied and (_lora.is_saved(FAMILY.checkpoint_key("e
 def _tokens_travel(per_layer):
     """engine.expert_parallel: whether the experts stay on the GPUs that own them (experts.py). auto: whichever is expected to be faster. What
     it saves grows with a layer's expert weights, what it costs with the tokens of a micro-batch (their rows travel on the
-    critical path, a gather overlaps the computation), so it goes by the ratio of the two. Measured on eight GPUs, full
-    fine-tuning: +21% at 146k expert parameters per layer and token of the micro-batch, +8% at 110k, +6 to +9% at 47k, -8% at
-    26k. With micro_tokens=auto the cap is not known yet: by the layer's size alone. Not for LoRA (-4%: frozen experts have no
-    gradient to reduce). A resumed run does what its checkpoint was written with."""
+    critical path, a gather overlaps the computation). Measured on eight GPUs, full fine-tuning: with 805M expert parameters per
+    layer +31% at 5,500 tokens per micro-batch and +18% at 20,000; with 604M +12% at 5,500, -9% at 17,000, -14% at 23,000. So
+    always for large layers, for smaller ones only if few tokens share them (micro_tokens=auto fills the memory: they do not).
+    Not for LoRA (-2%: frozen experts have no gradient to reduce). A resumed run does what its checkpoint was written with."""
     if GROUP_SIZE == 1:
         return False
     if knob("expert_parallel") != "auto":
         return knob("expert_parallel") == "on"
     if CFG.get("resume_dir"):
         return any(u["kind"] == "expert" for u in json.loads((Path(CFG["resume_dir"]) / "meta.json").read_text())["units"])
-    return LORA is None and per_layer >= (36e3 * MICRO_TOKENS if MICRO_TOKENS else 7e8)
+    return LORA is None and (per_layer >= 7e8 or 0 < MICRO_TOKENS <= per_layer / 6e4)
 
 
 def _expert_layers():
