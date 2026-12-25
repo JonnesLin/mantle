@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """What the kernels compute, in PyTorch operators: the same functions with the same formulas, for any dtype and device.
 
 This is how a run on CPU does what has no reference in plain autograd (a mixture's products per expert, expert parallelism), how

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """What the layers run on, chosen once, when the model is built (engine.kernels).
 
 Every elementwise piece of a layer exists three times: as PyTorch operators in transformers' order, differentiated by autograd

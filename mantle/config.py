@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The configuration of a run: DEFAULTS, overlaid by a YAML or JSON file, overlaid by key=value arguments.
 
 The launcher resolves it once and hands every rank the same JSON (MANTLE_CONFIG = its path, or MANTLE_CONFIG_JSON = the document).

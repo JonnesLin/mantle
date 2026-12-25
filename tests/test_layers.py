@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The models' layers against transformers' (its source in float64, lab.py): logits and the gradient of every parameter, for a packed
 row of conversations against one conversation at a time. No engine."""
 import pytest

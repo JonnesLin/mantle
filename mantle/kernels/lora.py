@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Triton kernels of an adapted SwiGLU MLP (mantle/lora.py, _LoraSwiGLU), CUDA and bf16 only.
 
 With adapters on gate_proj, up_proj and down_proj the MLP is

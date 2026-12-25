@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """What the tests share: tiny random models of every kind, token stores, runs of the engine on CPU, and the same training by
 transformers' model class and torch.optim.AdamW in one process, everything in float64.
 

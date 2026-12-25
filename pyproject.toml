@@ -9,7 +9,7 @@ description = "Trains language models on the GPUs of one machine by streaming th
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Jinhong Lin" }]
-license = "LicenseRef-MITNC-1.0"
+license = "MIT"
 license-files = ["LICENSE"]
 dependencies = ["torch>=2.10", "numpy", "safetensors", "transformers>=5.0", "pyyaml"]
 

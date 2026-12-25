@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The first weights: from the base model's files, or the state of a checkpoint (whatever topology wrote it). Every rank reads only
 its own shard of each unit."""
 import json

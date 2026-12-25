@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The parts of a decoder layer, for a packed row: several conversations in one row of tokens (decoder.Row).
 
     x, y = norm_keep(x)                      input_layernorm; x passes through, so that its two gradients meet there

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The sparse mixture of experts (Qwen3-MoE, Qwen3.5-MoE): a router picks k of E experts for every token, each a small SwiGLU
 MLP; Qwen3.5 adds a shared expert behind a sigmoid gate.
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The pre-norm decoder: Llama, Mistral, Qwen2 / 2.5, Qwen3, Qwen3-MoE, Qwen3.5 and its mixture-of-experts models.
 
 They are one architecture with switches. A layer normalises, mixes the tokens (attention, or in three of four layers of

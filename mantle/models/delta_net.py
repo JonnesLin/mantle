@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The Gated DeltaNet of Qwen3-Next and Qwen3.5: a linear attention whose state is written by the delta rule.
 
 Per value head the state is a matrix S (key_dim, value_dim). A token first lets it decay, then corrects what S says about its key

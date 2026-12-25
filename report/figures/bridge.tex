@@ -1,4 +1,4 @@
-% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% SPDX-License-Identifier: MIT
 \begin{tikzpicture}[x=1cm,y=1cm]
 \newcommand{\ours}[4]{\node[anchor=east] at (-0.12,#1) {\mantle}; \barm{0}{#1}{#2*0.106}{0.31} \node[anchor=west,on panel] at ({#2*0.106+0.06},#1) {\textbf{#2\%}\enspace\textcolor{inksoft}{#3 tokens/s per GPU, #4}};}
 \newcommand{\theirs}[5]{\node[anchor=east] at (-0.12,#1) {#5}; \barh{0}{#1}{#2*0.106}{0.31}{bridge} \node[anchor=west,on panel] at ({#2*0.106+0.06},#1) {\textbf{#2\%}\enspace\textcolor{inksoft}{#3 tokens/s per GPU, #4}};}

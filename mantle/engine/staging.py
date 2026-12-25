@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Small tensors between host and GPU, by kernels that read and write pinned host memory.
 
 Not by copies: a copy, however small, queues at the copy engine behind the transfers between the groups, gigabytes of new

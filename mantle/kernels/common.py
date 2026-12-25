@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Triton kernels that every model needs: the update, the loss, sums, small transfers. CUDA only.
 
     adamw_step          the whole update of a slice in one pass: clipping, moments, weight decay, master weights, the rounded weights,

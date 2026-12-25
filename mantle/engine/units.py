@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The model as a row of units: the embedding, every layer, the output head. This is all that the rest of the engine knows of it.
 
 A unit's trainable parameters are one flat vector, its frozen ones (LoRA) another. A flat vector is padded, cut into

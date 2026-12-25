@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """A unit inside autograd.
 
 run_unit runs a unit's module on its gathered weights. Autograd must not keep those: what it saves of them is replaced by a

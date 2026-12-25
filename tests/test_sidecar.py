@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The engine in child processes of a trainer that hands it micro-batches (sidecar.py)."""
 import socket
 import uuid

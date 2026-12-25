@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """How far every rank is: counters in shared memory, one row per rank, written only by that rank.
 
 This is all the synchronisation there is between the ranks inside a step. A rank raises a counter when the GPU has finished

@@ -154,7 +154,4 @@ planted ([tests/plants.py](tests/plants.py)), which it has to notice.
 
 ## Licence
 
-Copyright (c) 2026 Jinhong Lin. [MITNC-1.0](LICENSE), `LicenseRef-MITNC-1.0`: the terms of the MIT licence for everybody but the party that its
-section 2 excludes. Because of that exclusion it is not an open-source licence in the sense of the OSI. Copies and derivative works, which its text
-says include trained weights, datasets and benchmarks derived from the work, have to keep the exclusion (section 1). Nothing in it restricts which
-tools an independent user works with (section 2 c).
+Mantle is open source under the [MIT License](LICENSE). Copyright (c) 2026 Jinhong Lin.

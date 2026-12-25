@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The engine on real GPUs: what the CPU tests cannot see.
 
     python tests/gpu/check_engine.py <directory for the runs> [model ...]        on 2, 4 or 8 GPUs, in two groups

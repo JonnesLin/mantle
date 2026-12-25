@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Inside a group: the memory its GPUs open to each other, and copies out of it.
 
 Every rank exports three buffers with CUDA IPC: its share of the weights (SHARD; FROZEN for frozen ones) and a ring for the flat

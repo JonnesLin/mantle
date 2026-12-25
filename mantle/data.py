@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Training data: the token store, every step's batch, and the process that plans the micro-batches.
 
 A token store is a directory (`mantle prepare` writes one):

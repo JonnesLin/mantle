@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """One rank of a training run: the model streamed unit by unit through the GPUs of one machine.
 
 Importing this package makes the process a rank (trainer.py and sidecar.py do): it joins the process group, builds the model's

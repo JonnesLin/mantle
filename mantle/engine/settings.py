@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The run's configuration, and what follows from it alone. The knobs are described in mantle/knobs.py."""
 import os
 

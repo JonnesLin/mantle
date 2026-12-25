@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The GPU code written here: one kernel wherever PyTorch would make several passes over the same memory.
 
 A training step's work is its matrix products, and those are the vendor library's. All else is reading activations, gradients or

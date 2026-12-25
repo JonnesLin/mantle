@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Expert parallelism: for a mixture-of-experts layer the tokens travel, not the weights (engine.expert_parallel).
 
 Streamed like every other weight, a layer's experts are gathered by each GPU for the forward and again for the backward pass

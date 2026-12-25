@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Between two steps: the parameters for others, checkpoints; and the end of the run."""
 import json
 import os

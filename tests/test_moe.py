@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Mixtures of experts: the block by itself against transformers' loop over the experts; the engine with the experts gathered like any other
 weights (test_engine.py has that against the reference) and under expert parallelism, where they stay on their GPU and the tokens travel."""
 import json

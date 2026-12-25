@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Between the groups: the slow link, and all that crosses it.
 
 Two things have to agree between the groups, and they are of a fixed size, whatever the number of tokens: a step's gradients

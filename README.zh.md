@@ -143,6 +143,4 @@ python tests/gpu/check_engine.py <目录>         # 2、4 或 8 张 GPU：小规
 
 ## 许可证
 
-Copyright (c) 2026 Jinhong Lin。[MITNC-1.0](LICENSE)，标识符 `LicenseRef-MITNC-1.0`：除正文第 2 条排除的一方之外，对所有人都是 MIT 的条款。
-因为有这条排除，它不是 OSI 意义上的开源许可证。拷贝和衍生作品都要保留这条排除，条文里点名包括由它衍生的训练权重、数据集和基准（第 1 条）。
-它不限制独立用户用什么工具工作（第 2 条 c 款）。
+Mantle 以 [MIT 许可证](LICENSE) 开源。Copyright (c) 2026 Jinhong Lin。

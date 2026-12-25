@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Gradients on their way out.
 
 A unit's backward pass writes its weight gradients into one flat vector in a ring (grad_flat); most of them are written there

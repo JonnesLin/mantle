@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The learning rate: a linear warm-up, then constant, linear or cosine down to min_lr_ratio * lr."""
 import math
 

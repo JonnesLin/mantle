@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The pieces that run without an engine: configuration, knobs, data, plans, schedule, checkpoint files, the chat template's targets."""
 import importlib.util
 import itertools

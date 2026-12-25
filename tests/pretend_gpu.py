@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """A pretend GPU: the engine's CUDA branches on a machine without one.
 
     RANK=.. WORLD_SIZE=.. ... PRETEND_DIR=.. python tests/pretend_gpu.py      one rank; test_pretend_gpu.py starts them

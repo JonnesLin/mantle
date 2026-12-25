@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Triton kernels of a decoder layer (models/layers.py), CUDA only: every elementwise piece as one pass forward and one backward.
 
 Written with PyTorch operators these pieces are chains of passes over (tokens, hidden) tensors with changes of dtype in between,

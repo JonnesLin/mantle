@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The threads that queue the transfers and updates, each on a CUDA stream of its own.
 
 They wait for other ranks' counters and for events, and the main thread must not: it launches the computation. Tasks of one

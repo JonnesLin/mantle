@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The engine on CPU: 8 ranks over gloo and shared files, in float64, against the same training by transformers' model class and
 torch.optim.AdamW in one process (lab.py): packed rows, a target mask, warm-up and cosine, weight decay on matrices only, clipping,
 the export, the evaluation. Then every way a step can run, stopping and resuming, and what surrounds the training."""

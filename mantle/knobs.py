@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The engine's knobs: how a run uses the machine. They go in the configuration's `engine` section; an environment variable
 MANTLE_<NAME> wins over it. `mantle knobs` prints this table. A name that is not in it, or a value of the wrong kind, is
 an error. What is trained, on what data and how the optimizer moves is not a knob but configuration (config.py).

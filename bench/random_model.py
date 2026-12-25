@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """A checkpoint directory with random weights, for measuring speed without a real model: of the shape of one, or of its config.json with
 another number of layers. The routers of a mixture of experts are spread out, so that the experts' loads are as uneven as a trained
 router makes them.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The machine as the engine sees it: groups of GPUs, with fast links inside a group and a slow one between the groups.
 
 `world` ranks, one per GPU, in n_groups groups of GROUP_SIZE. A group holds the whole model, every GPU a share of it. The GPUs

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Deliberate errors (engine.plant=plants:<name>): the comparisons have to notice them. Each is a change to the engine of a rank before its
 first step."""
 import torch

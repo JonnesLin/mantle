@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The losses and the output head.
 
 The head computes the loss and all of its gradients in one pass over chunks of the tokens (_FusedHead), so the logits of a

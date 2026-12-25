@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The model side without an engine: every unit runs on its own parameters, in one process, and gradients come from autograd."""
 import types
 

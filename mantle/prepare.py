@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """python -m mantle prepare --model <dir> --input <file> --out <dir> [...]: a dataset as a token store.
 
 Input: .parquet or .jsonl, one conversation per row. A row is chat messages ([{"role", "content"}, ...] in column

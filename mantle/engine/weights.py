@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Weights on their way in.
 
 A unit's weights are put together from the group's shards right before it runs and dropped right after, for the forward and

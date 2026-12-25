@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The memory of the activations: how many tokens fit, and one block to put them in."""
 import gc
 import time

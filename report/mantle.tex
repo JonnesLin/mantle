@@ -1,4 +1,4 @@
-% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% SPDX-License-Identifier: MIT
 % The technical report. Build: tectonic report/mantle.tex   (or latexmk -xelatex)
 \documentclass[11pt]{article}
 \usepackage[letterpaper,margin=1in,top=1.05in]{geometry}
@@ -506,7 +506,7 @@ training with a single-device reference and measures the tolerance, and to Plumb
 Most of the work around the matrix products of a training step can be overlapped with them. On a machine with two groups of GPUs and a slow link between them, this raised the throughput of full fine-tuning of Qwen3.8-27B from 36\% to 55\% of the peak, where a single GPU without communication reaches
 62\%. On this machine, Mantle trains the model 1.4 times and a mixture of experts 1.8 times as fast as Megatron Bridge. The largest gains came from larger matrix products in the output head, from the removal of redundant work, and from copy engines instead of NCCL. 
 
-Mantle is licensed under MITNC-1.0.
+Mantle is open source under the MIT License.
 
 \bibliographystyle{unsrtnat}
 {\small\bibliography{mantle}}

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Checkpoints and exports. Every rank writes the slices that it owns; any number of GPUs, in groups of any size, can read them.
 
 A checkpoint directory:

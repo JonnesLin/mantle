@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Every kernel of mantle/kernels on one GPU, against its formulas in float64 (kernels/operators.py) or PyTorch's own operators.
 
     python tests/gpu/check_kernels.py [--time] [--emulate] [name ...]

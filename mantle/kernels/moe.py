@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Triton kernels of a mixture of experts (models/moe.py), CUDA and bf16 only.
 
 Every token goes to k of E experts, each a small SwiGLU MLP with its own weights (E, 2 inter, hidden) and (E, hidden, inter). The

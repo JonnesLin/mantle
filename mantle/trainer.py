@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """One rank of a training run: the loop around the engine's steps (data, schedule, evaluation, checkpoints, log).
 
 `mantle train` starts one such process per GPU (launch.py). Every rank runs the same loop on the same configuration and makes the

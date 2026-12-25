@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """An interpreter for the part of Triton's language that mantle/kernels uses, in numpy: the kernels' own source runs, one program after the
 other, on a machine without a GPU.
 

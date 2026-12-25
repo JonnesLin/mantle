@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Triton kernels of the Gated DeltaNet (models/delta_net.py), CUDA only.
 
     qkv_forward / qkv_backward      the causal depthwise convolution, SiLU, the split into q, k, v and the normalisation of q and

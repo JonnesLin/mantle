@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """mantle <command>        (or: python -m mantle <command>)
 
     train <config.yaml> [key=value ...] [--print]   resolve the configuration and start one rank per GPU

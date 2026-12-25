@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Looking at the running step: the watchdog, the interpreter's garbage collector, where the time goes (time_phases), kernel
 traces (trace_step).
 

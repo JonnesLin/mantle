@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """LoRA against PEFT: adapters on tiny random models, trained by 8 ranks in float64 from a given adapter (B not zero) with the base model
 frozen, against PEFT's adapters on transformers' model trained by torch.optim.AdamW in one process. Then the files: PEFT loads the
 exported adapter, a plain model loads the merged export, and both give the engine's evaluation loss."""

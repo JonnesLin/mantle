@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The engine's CUDA branches on a pretend GPU (pretend_gpu.py), for machines without one: wiring only, no kernels, no speed.
 
 Eight ranks train tiny models in bf16 with fp32 master weights, as on GPUs. The runs have to end, with the losses of the same training on

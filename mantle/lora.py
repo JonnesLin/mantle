@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """LoRA: the base model frozen, a low-rank update B A trained on top of chosen linear layers.
 
     y = x W^T (+ bias) + scale * (x A^T) B^T        A (r, in), B (out, r), scale = alpha / r (rslora: alpha / sqrt(r))

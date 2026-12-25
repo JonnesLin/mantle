@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The models. The engine streams any model that can be cut into a row of units; what it asks of a family:
 
     build(rt)                      its modules on the meta device: .embed, .layers (a list), .norm, .lm_head

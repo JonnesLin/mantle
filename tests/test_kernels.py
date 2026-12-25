@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The checks of tests/gpu/check_kernels.py without a GPU: the kernels' own source, executed by pretend_triton.py. (In a process of its
 own: pretend_triton takes the place of the installed triton.)"""
 import subprocess

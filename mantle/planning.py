@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """Which conversations of a step's batch every rank runs in which micro-batch.
 
 Pure Python, no torch: `python -m mantle.planning` is a helper process that every rank keeps (data.Planner), so that the search

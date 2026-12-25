@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """`mantle train`: resolve the configuration, find the groups of GPUs, start one process per GPU and wait for them.
 
 Not torchrun, which answers SIGTERM by killing its workers: a batch system that takes the job away signals every process; the ranks

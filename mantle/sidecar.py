@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """One rank of the engine as a child process of a trainer that cannot host it itself.
 
 A reinforcement-learning framework's workers, say, are processes that see one GPU each and have CUDA initialised before a training

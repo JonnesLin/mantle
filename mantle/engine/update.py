@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: MIT
 """The update: AdamW on the slices that this rank owns, as early as it can be.
 
 A unit's gradient is final long before the backward pass is over, but whether it will be clipped is only known when every
