@@ -39,11 +39,11 @@
 {\sffamily\small\href{https://github.com/JonnesLin/mantle}{\textcolor{ink}{\faGithub}\hspace{0.45em}github.com/JonnesLin/mantle}\par}
 \vspace{4mm}
 {\small
-Fine-tuning a large language model on several GPUs rarely comes close to what these GPUs can deliver. On our machine, established frameworks reach 15\% to 36\% of the peak throughput with a 27B model. We present Mantle, a training
+Fine-tuning a large language model on several GPUs rarely comes close to what these GPUs can deliver. On our machine, established frameworks reach 15\% to 40\% of the peak throughput with a 27B model. We present Mantle, a training
 engine that reaches 55\%, where a single GPU without any communication reaches 62\%. In Mantle, the layers of the model stream through the GPUs. The weights of a layer are gathered from the other GPUs shortly before the layer runs and are
 freed afterwards. While the backward pass continues with the layers below, the gradient of the layer is reduced and its new weights are computed and sent. All large transfers use the copy engines of the GPUs, which leaves the compute units to
-the matrix products. The result of the training is the same as that of AdamW with exact clipping of the global gradient norm. On eight H200 NVL GPUs, full fine-tuning reaches up to 60\% of the peak. A 27B model and a 35B mixture of experts
-train 1.5 times as fast as with NVIDIA's Megatron Bridge on the same machine, and the lead grows when optimizer steps are small.\par}
+the matrix products. The result of the training is the same as that of AdamW with exact clipping of the global gradient norm. On eight H200 NVL GPUs, full fine-tuning reaches up to 60\% of the peak. A 27B model trains 1.4 times
+and a 35B mixture of experts 1.8 times as fast as with NVIDIA's Megatron Bridge on the same machine, and the lead grows when optimizer steps are small.\par}
 \end{tcolorbox}
 
 \section{Introduction}
@@ -51,7 +51,7 @@ train 1.5 times as fast as with NVIDIA's Megatron Bridge on the same machine, an
 Full fine-tuning of a 27-billion-parameter language model needs 54~GB for the weights in bf16 and another 324~GB for the optimizer AdamW, which keeps a master copy of the weights and two moments in fp32. This is more
 than any single GPU offers, so the model has to be distributed: by splitting each layer across GPUs (tensor parallelism), by assigning different layers to different GPUs (pipeline
 parallelism), or by storing the parameters in shards that are gathered before use (ZeRO~\cite{zero}, FSDP~\cite{fsdp}). All of these methods add communication. On our machine, which has two
-groups of four H200 GPUs and no fast link between the groups, frameworks that use them reach between 15\% and 36\% of the peak throughput of the GPUs with such a model (Appendix~\ref{sec:settings}).
+groups of four H200 GPUs and no fast link between the groups, frameworks that use them reach between 15\% and 40\% of the peak throughput of the GPUs with such a model (Appendix~\ref{sec:settings}).
 
 The work that a training step cannot avoid is its matrix products. Each weight matrix takes part in three of them, one in the forward pass and two in the backward pass, and the vendor's library
 computes them close to the maximum sustained speed of the GPU. The rest of the time goes into transfers of weights and gradients, parameter updates and elementwise operations.
@@ -62,22 +62,22 @@ either the expert weights are sent to the tokens or the tokens to the expert wei
 match those of a simple single-process version up to rounding.
 
 \begin{figure}[t]
-\begin{panel}{\pt{a}Transfers overlap with the computation}{48 ms of the backward pass of Qwen3.8-27B (layers 39 to 35 of 64), recorded on one of eight GPUs}
+\begin{panel}{\pt{a}Transfers overlap with the computation}{71 ms of the backward pass of Qwen3.8-27B (layers 39 to 35 of 64), recorded on one of eight GPUs}
 \input{figures/timeline}
 \end{panel}
 \vspace{1.5mm}
-\begin{panel}{\pt{b}Fine-tuning throughput}{Share of the peak bf16 throughput, on eight H200 NVL GPUs unless noted. Models marked with r have random weights.}
+\begin{panel}{\pt{b}Fine-tuning throughput}{Share of the peak bf16 throughput, on eight H200 NVL GPUs. Models marked with r have random weights.}
 \input{figures/results}
 \end{panel}
-\caption{\textbf{(a)} The compute units are busy almost without pause, three quarters of the time with matrix products (purple). At the same time, the copy engines gather weights for the next layers, reduce the gradients of the previous ones and exchange data with the other group of GPUs (grey). Light purple marks all other kernels, including those that add up gradients.  \textbf{(b)} The peak is 835~TFLOP/s for an H200 NVL and 989~TFLOP/s for an H200 SXM. Appendix~\ref{sec:runs} lists the settings.}
+\caption{\textbf{(a)} The compute units are busy almost without pause, three quarters of the time with matrix products (purple). At the same time, the copy engines gather weights for the next layers, reduce the gradients of the previous ones and exchange data with the other group of GPUs (grey). Light purple marks all other kernels, including those that add up gradients.  \textbf{(b)} The peak is 835~TFLOP/s per GPU. Appendix~\ref{sec:runs} lists the settings.}
 \label{fig:results}
 \end{figure}
 
 The individual ideas have precedents (Section~\ref{sec:related}). New in this work are their combination in a single schedule, a method to update weights during the backward pass while keeping gradient clipping exact (Section~\ref{sec:clip}), and
 measurements of how much time the individual sources of overhead cost (Sections~\ref{sec:climb} and~\ref{sec:lessons}).
 
-Full fine-tuning reaches 60\% of the peak with Qwen3-14B, 55\% with Qwen3.8-27B and 29\% with the mixture of experts Qwen3.6-35B-A3B (Figure~\ref{fig:results}b); LoRA reaches 51\% to 57\% with dense models. On the same machine, Mantle trains
-Qwen3.8-27B 1.52 times and Qwen3.6-35B-A3B 1.53 times as fast as Megatron Bridge (Section~\ref{sec:elsewhere}). The lead grows when optimizer steps are small. With a quarter of the tokens per step, Mantle loses 21\% of its throughput with the mixture of
+Full fine-tuning reaches 60\% of the peak with Qwen3-14B, 55\% with Qwen3.8-27B and 35\% with the mixture of experts Qwen3.6-35B-A3B (Figure~\ref{fig:results}b); LoRA reaches 54\% to 58\% with dense models. On the same machine, Mantle trains
+Qwen3.8-27B 1.37 times and Qwen3.6-35B-A3B 1.80 times as fast as Megatron Bridge (Section~\ref{sec:elsewhere}). The lead grows when optimizer steps are small. With a quarter of the tokens per step, Mantle loses 17\% of its throughput with the mixture of
 experts, while other frameworks lose 27\% to 71\% (Section~\ref{sec:moeresults}). In tests on CPU, the trained weights match a float64 reference, and models trained on GPUs have the same validation loss in the transformers library to within 0.0004
 (Section~\ref{sec:right}). Mantle can also serve as the training backend of verl~\cite{verl}, a framework for reinforcement learning (Section~\ref{sec:verl}).
 
@@ -87,7 +87,7 @@ experts, while other frameworks lose 27\% to 71\% (Section~\ref{sec:moeresults})
 \subsection{Machine, models and data}
 
 Unless stated otherwise, we measured on a machine with eight NVIDIA H200 NVL GPUs, each with 141~GB of memory and a power limit of 600~W. NVLink bridges connect GPUs 0--3 with each other and GPUs 4--7 with each other. We call these sets \emph{groups}. Data between
-the groups has to pass through PCIe and the link between the two CPU sockets, which is 6 to 13 times slower (Table~\ref{tab:links}). Qwen3.5-9B was measured on a second machine, on four H200 SXM GPUs used as two groups of two.
+the groups has to pass through PCIe and the link between the two CPU sockets, which is 6 to 13 times slower (Table~\ref{tab:links}).
 
 \begin{table}[t]
 \centering\small
@@ -110,8 +110,8 @@ conversation on average and at most 3,808. In runs with a validation loss, 64 of
 model. This does not affect the throughput of dense models. In mixtures of experts, it spreads the tokens evenly over the experts, which made Qwen3.6-35B-A3B 4\% to 6\% faster.
 
 Unless stated otherwise, an optimizer step covers 64 conversations, about 10,000 tokens per GPU. A GPU processes its tokens in one or more \emph{micro-batches}, each with a forward and a backward pass, and the gradients of all micro-batches are added before
-the update. We use AdamW~\cite{adamw} with master weights and moments in fp32, compute in bf16, and clip the global gradient norm at 1. Throughput figures exclude the first four steps. Repeated runs in the same job differ by about 0.3\% for dense models and
-by up to 2\% for the mixture of experts.
+the update. We use AdamW~\cite{adamw} with master weights and moments in fp32, compute in bf16, and clip the global gradient norm at 1. Throughput figures exclude the first four steps. Repeated runs of Mantle differ by less than 0.5\%. For
+the other frameworks, we report the fastest run.
 
 \subsection{Share of the peak}
 \label{sec:share}
@@ -218,16 +218,18 @@ Mantle does not speculate in the step after a clipped one. In a run of 56 steps,
 
 A matrix product needs its weights and its input on the same GPU. For dense layers, Mantle always moves the weights. A layer of Qwen3.8-27B has 0.8~GB of them, every token uses them all, and they can be gathered in advance. In a mixture
 of experts, each token uses only a few experts. The experts of one layer of Qwen3.6-35B-A3B occupy 1.6~GB, and a token uses 8 of 256. The alternative is to leave the experts on the GPUs that store them and to send the tokens
-there, which is known as expert parallelism. In this example, this moves only about 55~MB per GPU and micro-batch.
+there, which is known as expert parallelism. With 5,000 tokens per GPU, this moves only about 55~MB.
 
-Which of the two is faster depends on the number of expert parameters per layer divided by the number of tokens per micro-batch (Figure~\ref{fig:tradeoff}). Moving the tokens is faster when this ratio is high, and the break-even point lies
-between 26,000 and 47,000. Below it, moving weights is faster even though they are the larger amount of data, because weights can be gathered in advance and tokens cannot. Mantle selects the method by this ratio. With LoRA, it always moves the weights. Frozen experts have no gradients to reduce, which makes this method cheaper; moving the tokens was 4\% slower.
+Which of the two is faster depends on the size of the expert weights and on the number of tokens in a micro-batch (Figure~\ref{fig:tradeoff}). A layer of Qwen3-30B-A3B has 604 million expert parameters. Moving its tokens is 12\% faster
+with micro-batches of 5,500 tokens and 14\% slower with the largest that fit into memory. Moving weights is then the better choice even though they are the larger amount of data, because they can be gathered in advance and tokens cannot. A
+layer of Qwen3.6-35B-A3B has 805 million expert parameters, and moving the tokens is faster with small and with large micro-batches, by 31\% and 18\%. Mantle selects the method by the size of the experts and of the micro-batch. With LoRA,
+it always moves the weights. Frozen experts have no gradients to reduce, which makes this method cheaper; moving the tokens was 2\% slower.
 
 \begin{figure}[t]
-\begin{panel}{Moving tokens instead of expert weights}{Change in the throughput of full fine-tuning. Models marked with r have random weights.}
+\begin{panel}{Moving tokens instead of expert weights}{Change in the throughput of full fine-tuning. The model marked with r has random weights.}
 \input{figures/tradeoff}
 \end{panel}
-\caption{Effect of moving tokens for two mixtures of experts and two sizes of the micro-batch, 5,500 tokens and the maximum that fits into memory.}
+\caption{Effect of moving tokens for two mixtures of experts. The first point of each line stands for micro-batches of 5,500 tokens, the others for the largest that fit into memory, for Qwen3-30B-A3B with fp32 and with bf16 moments. The largest sizes differ by up to 9\% between the two methods; the figure shows their mean.}
 \label{fig:tradeoff}
 \end{figure}
 
@@ -275,8 +277,8 @@ merged kernels, which adds another 1.4\%. Adapters are stored in the format of t
 \subsection{Overview}
 \label{sec:dense}
 
-Among the dense models in Figure~\ref{fig:results}b, Qwen3-14B reaches the highest share of the peak because a whole step fits into one micro-batch. Qwen3.8-27B needs two micro-batches and spends additional time in the recurrence of
-the Gated DeltaNet. Qwen3-32B needs four micro-batches, because its optimizer state leaves less memory for activations.
+Among the dense models in Figure~\ref{fig:results}b, Qwen3-14B reaches the highest share of the peak. A whole step fits into one micro-batch, and the model has no recurrent layers. With Qwen3.5-9B, a step also fits into one micro-batch,
+but the recurrence of the Gated DeltaNet takes additional time. Qwen3.8-27B has the same recurrence and needs two micro-batches. Qwen3-32B needs three, because its optimizer state leaves less memory for activations.
 
 LoRA processes 1.4 to 1.5 times as many tokens per second as full fine-tuning. It omits a third of the matrix products, while the work around them remains the same. With the same number of micro-batches per step, its share of the peak is therefore lower.
 
@@ -295,11 +297,14 @@ With small models the share of the peak is lower, 45\% for Qwen3-1.7B and 26\% f
 
 Megatron Bridge~\cite{bridge} is NVIDIA's collection of models and training recipes for its Megatron-Core library~\cite{megatron}. We compare Mantle with our own measurements on the same machine and with the benchmarks that NVIDIA publishes for other GPUs (Figure~\ref{fig:elsewhere}).
 
-On our machine, Mantle is 1.52 times as fast as Megatron Bridge with Qwen3.8-27B and 1.53 times as fast with Qwen3.6-35B-A3B. Of the parallel layouts that we tried for Megatron Bridge, the fastest divides the layers into two pipeline stages, one per
+On our machine, Mantle is 1.37 times as fast as Megatron Bridge with Qwen3.8-27B and 1.80 times as fast with Qwen3.6-35B-A3B. Of the parallel layouts that we tried for Megatron Bridge, the fastest divides the layers into two pipeline stages, one per
 group. Only activations then have to cross the slow link.
 
-In NVIDIA's own benchmarks of Qwen3.8-27B, Megatron Bridge reaches 30\% of the peak on H100 GPUs and 33\% on GB200 GPUs, compared with 55\% for Mantle on H200 NVL GPUs. The step sizes are similar, 8,192 tokens per GPU in the benchmarks and
-about 10,000 in our runs. For Qwen3-30B-A3B the difference is smaller. NVIDIA reports 30\% with 262,000 tokens per GPU and step, and Mantle reaches 34\% with 40,000.
+To measure the influence of the slow link, we also trained the lower 32 layers of Qwen3.8-27B on the four GPUs of one group, with 32 conversations per step. Each GPU then has as many tokens and as much optimizer state as with the whole model on
+eight GPUs. Mantle reached 55.6\% of the peak, compared with 55.2\% on eight GPUs, and Megatron Bridge 46.7\% instead of 40.4\%. Without the slow link, Mantle is therefore 1.19 times as fast as Megatron Bridge.
+
+In NVIDIA's own benchmarks of Qwen3.8-27B, Megatron Bridge reaches 30\% of the peak on H100 GPUs and 33\% on GB200 GPUs, less than the 40\% in our measurement. The step sizes are similar, 8,192 tokens per GPU in the
+benchmarks and about 10,000 in our runs. For Qwen3-30B-A3B, NVIDIA reports 30\% with 262,000 tokens per GPU and step, and Mantle reaches 37\% with 40,000.
 
 With one copy of the weights per group, PyTorch FSDP2 reaches 29\% of the peak with Qwen3.8-27B. The Trainer of the Hugging Face transformers library, which is based on FSDP2, reaches 17\%.
 
@@ -314,13 +319,13 @@ With one copy of the weights per group, PyTorch FSDP2 reaches 29\% of the peak w
 \label{fig:experts}
 \end{figure}
 
-With 256 conversations per step, Mantle trains Qwen3.6-35B-A3B 1.53 to 1.56 times as fast as Megatron Bridge at the same precision of the moments (Figure~\ref{fig:experts}). The second-fastest framework at this step size is Halo~\cite{halo}, a training framework that saves memory by keeping the weights only in bf16. Mantle is 1.37 times as fast as Halo.
+With 256 conversations per step, Mantle trains Qwen3.6-35B-A3B 1.80 to 1.85 times as fast as Megatron Bridge at the same precision of the moments (Figure~\ref{fig:experts}). The second-fastest framework at this step size is Halo~\cite{halo}, a training framework that saves memory by keeping the weights only in bf16. Mantle is 1.65 times as fast as Halo.
 
-With 64 conversations per step, Mantle is 1.65 times as fast as the next framework, Megatron Bridge. The smaller step reduces the throughput of Mantle by 21\%, compared with 27\% for Megatron Bridge, 50\% for Halo and 71\% for FSDP2. A smaller step
-reduces the computation, but every framework still has to transfer all weights and gradients.
+With 64 conversations per step, Mantle is 2.04 times as fast as the next framework, Megatron Bridge. The smaller step reduces the throughput of Mantle by 17\%, compared with 27\% for Megatron Bridge, 50\% for Halo and 71\% for FSDP2. A smaller step
+reduces the computation, but every framework still has to transfer the weights and gradients of all 35 billion parameters, of which a token uses only 3 billion.
 
-The mixture of experts reaches only half the share of the peak of the dense models. Its transfers grow with all 35 billion parameters, whereas the computation grows with the 3 billion that a token uses. With a width of 2,048 instead of the 5,120 of
-Qwen3.8-27B, elementwise and recurrent kernels also take a larger part of the time. With bf16 moments, a GPU is idle for 21\% of a step. Without this idle time, Mantle would reach about 39\% of the peak instead of 31\%.
+The mixture of experts reaches a smaller share of the peak than the dense models, because matrix products take only half of its time (Figure~\ref{fig:time}). The work of a matrix product grows with the square of the width of the model, that of an
+elementwise kernel only in proportion to it. With a width of 2,048 instead of the 5,120 of Qwen3.8-27B, elementwise and recurrent kernels take 34\% of a step instead of 13\%.
 
 \subsection{Contribution of individual changes}
 \label{sec:climb}
@@ -329,7 +334,7 @@ Qwen3.8-27B, elementwise and recurrent kernels also take a larger part of the ti
 \begin{panel}{What individual changes contributed}{Share of the peak for Qwen3.8-27B after each change, in chronological order, and the difference in percentage points}
 \input{figures/climb}
 \end{panel}
-\caption{Development of the throughput. Each bar starts where the previous one ends. The version in the last row reaches 55.0\% in the run of Figure~\ref{fig:results}b. The dashed line marks the upper bound from Section~\ref{sec:share}.}
+\caption{Development of the throughput. Each bar starts where the previous one ends. The current version reaches 55.2\% in the run of Figure~\ref{fig:results}b. The dashed line marks the upper bound from Section~\ref{sec:share}.}
 \label{fig:climb}
 \end{figure}
 
@@ -350,13 +355,14 @@ then to two. Balancing also helps: the GPUs of a group advance layer by layer to
 \begin{panel}{Use of the compute units during a step}{Share of the step time on one GPU}
 \input{figures/time}
 \end{panel}
-\caption{Time breakdown for three models. Triton kernels include the elementwise and the recurrent kernels. The mixture of experts was recorded with the method that moves expert weights; moving tokens reduces its idle time.}
+\caption{Time breakdown for three models. Triton kernels include the elementwise and the recurrent kernels. The mixture of experts was trained with bf16 moments.}
 \label{fig:time}
 \end{figure}
 
-With dense models, a GPU spends about three quarters of a step on matrix products and is idle for 9\% of the time (Figure~\ref{fig:time}). We estimate that faster kernels for the remaining operations would gain at most 1\% to 2\%.
+With dense models, a GPU spends about 80\% of a step on matrix products and is idle for 4\% to 5\% of the time (Figure~\ref{fig:time}). We estimate that faster kernels for the remaining operations would gain at most 1\% to 2\%. With the mixture
+of experts, the GPU is idle for 7\% of the time.
 
-Some idle time occurs between steps, where a profiler does not show it: the profiler waits for the GPU before it starts to record, and so removes the delay that it should measure. Timing every phase of every step reveals it. The main cause was the order in which transfers were queued (Section~\ref{sec:lessons}). On the four H200 SXM GPUs, correcting it made a 14-layer version of Qwen3.6-35B-A3B 15\% to 17\% faster and Qwen3.5-9B 7\% faster. 
+More idle time occurs between steps, where a profiler does not show it: the profiler waits for the GPU before it starts to record, and so removes the delay that it should measure. Timing every phase of every step reveals it. The main cause was the order in which transfers were queued (Section~\ref{sec:lessons}). On a machine with four H200 SXM GPUs, correcting it made a 14-layer version of Qwen3.6-35B-A3B 15\% to 17\% faster and Qwen3.5-9B 7\% faster. About 2\% of the step time is still lost between steps.
 
 \section{Correctness}
 \label{sec:right}
@@ -372,8 +378,8 @@ the tests themselves, we introduce six deliberate errors, for example by skippin
 The Triton kernels can be tested without a GPU as well. A small interpreter written in NumPy executes their source code, and the results are compared with reference formulas. It also reports errors that remain silent on a GPU, such as reads outside a tensor.
 
 After training on GPUs, we export the model, load it with the transformers library and evaluate it there. The validation loss agrees with that of Mantle to within 0.0004 (Table~\ref{tab:export}). The training loss can also be compared step by step, because
-three of the frameworks in Section~\ref{sec:moeresults} trained on identical batches (Figure~\ref{fig:loss}). Over 28 steps, the loss of Mantle differs from that of Megatron Bridge by 0.9\% on average and by 3.9\% at most. Two runs of Mantle with different
-micro-batch sizes differ from each other by the same amount (1.0\% on average, 3.9\% at most), which indicates that these differences are due to rounding in bf16.
+three of the frameworks in Section~\ref{sec:moeresults} trained on identical batches (Figure~\ref{fig:loss}). Over 28 steps, the loss of Mantle differs from that of Megatron Bridge by 0.8\% on average and by 4.3\% at most. Two runs of Mantle with different
+micro-batch sizes, which compute the same gradients up to rounding, differ from each other by 0.5\% on average and by 1.8\% at most.
 
 \begin{table}[t]
 \centering\small
@@ -470,8 +476,9 @@ only, each step is up to 1.7 times as fast. After the same training time, howeve
 
 \section{Limitations}
 
-Mantle runs on one machine; transfers over a network are not implemented. The comparisons with other frameworks were made on a machine with a slow link between two groups of GPUs. Part of the advantage of Mantle comes from sending less data over this link, so
-it is likely to be smaller when NVLink connects all GPUs.
+Mantle runs on one machine; transfers over a network are not implemented. Part of its advantage over other frameworks comes from the slow link between the two groups of our machine, over which it sends less data. When NVLink
+connects all GPUs, the advantage is smaller (Section~\ref{sec:elsewhere}). Mantle also needs fast links within a group. On a second machine, whose GPUs are connected only by PCIe, full fine-tuning of Qwen3.8-27B reached
+22\% of the peak. LoRA needs fewer transfers and reached 47\%.
 
 Each group must be able to store the bf16 weights, and all GPUs together the master weights and moments. The largest dense model that we have trained on this machine has 33 billion parameters. A conversation cannot be longer than a micro-batch and is truncated
 otherwise. The supported models are Llama, Mistral, Qwen2, Qwen3, and Qwen3.5 with its successors of the same architecture (Qwen3.6 and Qwen3.8), including mixtures of experts, and the kernels require NVIDIA GPUs. In verl, Mantle supports on-policy
@@ -489,7 +496,7 @@ before the norm is known and reverts it if the step has to be clipped. Mantle sp
 
 Fire-Flyer also performs reductions on the CPU to keep the compute units of the GPU free, and since version 2.28, NCCL can use copy engines for all-gathers, but not for reductions~\cite{ncclce}. MiCS~\cite{mics}, ZeRO++~\cite{zeropp} and the hybrid sharding of
 PyTorch FSDP store one copy of the weights per group of GPUs, as Mantle does. For mixtures of experts, Janus~\cite{janus} introduced moving expert weights instead of tokens and gives a formula to choose between them, and RelayMoE~\cite{relaymoe} compares the
-volume of both when training starts. Mantle uses a similar criterion with a measured threshold.
+volume of both when training starts. Mantle uses a similar criterion with measured thresholds.
 
 Merged Triton kernels and a loss that is computed in chunks are also part of Liger~\cite{liger}, and RunLoRA~\cite{runlora} optimises the order of the matrix products in LoRA. Our tests are close in spirit to TTrace~\cite{ttrace}, which compares distributed
 training with a single-device reference and measures the tolerance, and to Plumbline~\cite{plumbline}, which verifies its checks with injected errors.
@@ -497,7 +504,7 @@ training with a single-device reference and measures the tolerance, and to Plumb
 \section{Conclusion}
 
 Most of the work around the matrix products of a training step can be overlapped with them. On a machine with two groups of GPUs and a slow link between them, this raised the throughput of full fine-tuning of Qwen3.8-27B from 36\% to 55\% of the peak, where a single GPU without communication reaches
-62\%. Mantle is 1.5 times as fast as Megatron Bridge on this machine. The largest gains came from larger matrix products in the output head, from the removal of redundant work, and from copy engines instead of NCCL. 
+62\%. On this machine, Mantle trains the model 1.4 times and a mixture of experts 1.8 times as fast as Megatron Bridge. The largest gains came from larger matrix products in the output head, from the removal of redundant work, and from copy engines instead of NCCL. 
 
 Mantle is licensed under MITNC-1.0.
 
@@ -532,19 +539,19 @@ Table~\ref{tab:runs} lists the settings for Figure~\ref{fig:results}. All other 
  \hd{Model} & \hd{Trained} & \hd{Conversations} & \hd{Token limit per} & \hd{Micro-batches} & \hd{Peak memory} \\
  & & \hd{per step} & \hd{micro-batch} & \hd{per step} & \hd{per GPU} \\
 \midrule
-Qwen3-14B & all parameters & 64 & 12,800 & 1 & 100 GB \\
-Qwen3.8-27B & all parameters & 64 & 5,500 & 2 & 141 GB \\
-Qwen3-32B\textsuperscript{r} & all parameters & 64 & 2,800 & 4 & 129 GB \\
-Qwen3.6-35B-A3B & all parameters & 256 & 12,800 & 4 & 138 GB \\
-Qwen3-30B-A3B\textsuperscript{r} & all parameters & 256 & automatic & -- & 131 GB \\
-Qwen3-14B & LoRA & 64 & 20,736 & 1 & 62 GB \\
-Qwen3.8-27B & LoRA & 64 & 5,500 & 2 & 77 GB \\
-Qwen3-32B\textsuperscript{r} & LoRA & 64 & -- & 1 & 134 GB \\
-Qwen3.6-35B-A3B\textsuperscript{r} & LoRA & 256 & automatic & 2 & 95 GB \\
-Qwen3.5-9B & all parameters & 64 & 13,824 & 2 & 101 GB \\
+Qwen3-14B & all parameters & 64 & 17,920 & 1 & 100 GB \\
+Qwen3.8-27B & all parameters & 64 & 5,500 & 2 & 133 GB \\
+Qwen3-32B\textsuperscript{r} & all parameters & 64 & 3,584 & 3 & 138 GB \\
+Qwen3.5-9B & all parameters & 64 & 29,952 & 1 & 70 GB \\
+Qwen3.6-35B-A3B & all parameters & 256 & 15,616 & 3 & 133 GB \\
+Qwen3-30B-A3B\textsuperscript{r} & all parameters & 256 & 16,640 & 3 & 130 GB \\
+Qwen3-14B & LoRA & 64 & 25,344 & 1 & 61 GB \\
+Qwen3.8-27B & LoRA & 64 & 12,288 & 1 & 120 GB \\
+Qwen3-32B\textsuperscript{r} & LoRA & 64 & 10,496 & 1 & 127 GB \\
+Qwen3.6-35B-A3B & LoRA & 256 & 40,960 & 1 & 134 GB \\
 \bottomrule
 \end{tabular}
-\caption{Settings of the runs in Figure~\ref{fig:results}. ``Automatic'' means that Mantle chose the limit based on the available memory.}
+\caption{Settings of the runs in Figure~\ref{fig:results}. The limit for full fine-tuning of Qwen3.8-27B was set by hand; Mantle chose the others based on the available memory. A few steps need one micro-batch more or less.}
 \label{tab:runs}
 \end{table}
 
@@ -560,14 +567,16 @@ Qwen3.5-9B & all parameters & 64 & 13,824 & 2 & 101 GB \\
 \multicolumn{3}{l}{\textit{Qwen3.6-35B-A3B, 256 conversations per step}} \\[1pt]
 Megatron Bridge 0.6.2 & eight-way expert parallelism (default) & 27,854 \\
  & two pipeline stages, four-way expert parallelism & 60,065 \\
- & the same with grouped matrix products & 69,998 \\
- & the same with bf16 moments in addition & 72,641 \\
+ & the same with grouped matrix products & 71,537 \\
+ & the same with bf16 moments, 21 and 19 layers in the stages & 72,769 \\
 Halo 1.3.1 & weights sharded over eight GPUs (default) & 64,655 \\
  & one copy of the weights per group & 77,994 \\
 PyTorch FSDP2 & weights sharded over eight GPUs & 51,048 \\
 \midrule
 \multicolumn{3}{l}{\textit{Qwen3.8-27B, 64 conversations per step}} \\[1pt]
-Megatron Bridge 0.6.2 & two pipeline stages, four-way tensor parallelism & 15,677 \\
+Megatron Bridge 0.6.2 & two pipeline stages, four-way tensor parallelism & 17,224 \\
+ & the same with 34 and 30 layers in the stages & 17,442 \\
+ & the same with every stage in two parts & 17,475 \\
 PyTorch FSDP2 & weights sharded over eight GPUs & 6,817 \\
  & one copy of the weights per group & 12,368 \\
  & the same with compiled layers & 12,512 \\
@@ -581,12 +590,12 @@ Hugging Face Trainer & weights sharded over eight GPUs & 6,548 \\
 
 Table~\ref{tab:layouts} lists the layouts that we compared. All frameworks used the data and, unless noted, the training settings of Section~\ref{sec:setting}. Compiled kernels were cached before the measurement.
 
-For Qwen3.6-35B-A3B, the learning rate was $10^{-5}$. Megatron Bridge ran on Megatron-Core 0.19.2 in a minimal training loop with its own model, weight conversion and recipe options; grouped matrix products are an option of NVIDIA's Transformer Engine library.
-Halo ran with its own training script, which keeps weights and moments in bf16. To give each group a copy of the weights, we started it as two separate four-GPU nodes. With 64 conversations per step, recomputing only every second layer made it another 5\%
-faster. PyTorch FSDP2 cannot store one copy of the weights per group, because the fp32 master weights leave too little memory. Mantle used a token limit of 12,800 per micro-batch, and the groups exchanged gradients after every micro-batch. Its peak memory per
-GPU was 138~GB with 256 conversations per step, 133~GB with 64, and 126~GB with bf16 moments.
+The learning rate was $10^{-5}$. Megatron Bridge ran on Megatron-Core 0.19.2 in a minimal training loop with its own models, weight conversion and recipe options; grouped matrix products are an option of NVIDIA's Transformer Engine library.
+Because the last pipeline stage also contains the output head, it was given fewer layers where this was faster. Halo ran with its own training script, which keeps weights and moments in bf16. To give each group a copy of the weights, we started it as two separate four-GPU nodes. With 64 conversations per step, recomputing only every second layer made it another 5\%
+faster. PyTorch FSDP2 cannot store one copy of the weights per group, because the fp32 master weights leave too little memory. With Mantle, the groups exchanged gradients after every micro-batch. Its token limit and peak memory per
+GPU were 15,616 and 133~GB with 256 conversations per step, 15,616 and 125~GB with 64, and 21,248 and 135~GB with bf16 moments.
 
-For Qwen3.8-27B, Megatron Bridge was started through verl. Four-way tensor parallelism with one copy of the model per group ran out of memory. PyTorch FSDP2 ran in a minimal training loop with the loss function of the Liger library and recomputed all layers.
+For Qwen3.8-27B, PyTorch FSDP2 ran in a minimal training loop with the loss function of the Liger library and recomputed all layers.
 The Hugging Face Trainer used FSDP2 and packed conversations.
 
 \end{document}

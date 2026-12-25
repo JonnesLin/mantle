@@ -16,7 +16,7 @@ GPUs, so the compute units stay free for the matrix products. The result is that
 **Status.** Mantle is a rewrite, as a package of its own, of an engine that was developed and measured inside a fork of verl. On CPU it is checked
 against transformers, PEFT and torch.optim.AdamW, and gives its predecessor's results bit for bit. On H200 GPUs its kernels agree with the
 operators they replace, small models train as they do on CPU in fp32, and Qwen3.5-9B trained side by side with the predecessor reached the same
-validation loss at the same speed. The speeds on this page are the predecessor's and are being measured again with Mantle.
+validation loss at the same speed.
 
 ![Fine-tuning throughput of Mantle, as a share of the GPUs' peak throughput](docs/assets/throughput.png)
 
@@ -24,17 +24,17 @@ Full fine-tuning on the same eight H200 NVL GPUs, in tokens per second:
 
 | | Mantle | Megatron Bridge | Halo | PyTorch FSDP2 |
 |---|---:|---:|---:|---:|
-| Qwen3.8-27B, 64 conversations per step | **23,771** | 15,677 | | 12,512 |
-| Qwen3.6-35B-A3B, 256 conversations per step | **106,864** | 69,998 | 77,994 | 51,048 |
-| Qwen3.6-35B-A3B, 64 conversations per step | **84,366** | 51,106 | 38,654 | 14,849 |
+| Qwen3.8-27B, 64 conversations per step | **23,882** | 17,475 | | 12,512 |
+| Qwen3.6-35B-A3B, 256 conversations per step | **128,762** | 71,537 | 77,994 | 51,048 |
+| Qwen3.6-35B-A3B, 64 conversations per step | **106,448** | 52,266 | 38,654 | 14,849 |
 
 Halo trains in bf16 only, the others keep fp32 master weights and moments. [docs/measurements.md](docs/measurements.md) says how each of them was
 run and what to keep in mind when comparing them.
 
 ## Install
 
-Python 3.10 or later, and NVIDIA GPUs of one machine that can reach each other's memory. The groups should be joined by NVLink. Over PCIe alone
-Mantle works, but [slower](docs/measurements.md#without-nvlink).
+Python 3.10 or later, and NVIDIA GPUs of one machine that can reach each other's memory. They should be joined by NVLink, all of them or in
+groups. Over PCIe alone Mantle works, but [slower](docs/measurements.md#without-nvlink).
 
 ```bash
 pip install -e .            # torch, transformers, safetensors, numpy, pyyaml
@@ -90,7 +90,7 @@ and exit with status 0. Resumed, it has the same bits as a run that was never st
 | Files | Hugging Face checkpoints in and out, PEFT adapters in and out. Its own checkpoints can be read by any number of GPUs |
 
 A mixture of experts needs no settings of its own. Mantle chooses whether the experts' weights go to the tokens or the tokens to the experts,
-by the number of expert parameters per token of a micro-batch.
+by the size of a layer's experts and the number of tokens in a micro-batch.
 
 A trainer that cannot host the engine in its own process, a reinforcement-learning framework's worker for example, runs it as a child:
 [mantle/sidecar.py](mantle/sidecar.py).

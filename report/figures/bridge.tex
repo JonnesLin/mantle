@@ -5,15 +5,15 @@
 \newcommand{\group}[2]{\node[anchor=east,font=\sffamily\bfseries\scriptsize,text=ink] at (-0.12,#1) {#2};}
 \foreach \v in {0,20,40,60} { \draw[hair] ({\v*0.106},0.10) -- ({\v*0.106},-5.02); \node[anchor=north,text=inksoft] at ({\v*0.106},-5.02) {\v\%}; }
 \group{-0.02}{Qwen3.8-27B}
-\ours{-0.44}{55.0}{2,971}{8$\,\times\,$H200 NVL}
-\theirs{-0.86}{36.2}{1,960}{8$\,\times\,$H200 NVL}{Megatron Bridge, measured here}
+\ours{-0.44}{55.2}{2,985}{8$\,\times\,$H200 NVL}
+\theirs{-0.86}{40.4}{2,184}{8$\,\times\,$H200 NVL}{Megatron Bridge, measured here}
 \theirs{-1.28}{32.8}{4,878}{16$\,\times\,$GB200}{Megatron Bridge, published}
 \theirs{-1.70}{30.3}{1,784}{16$\,\times\,$H100 SXM}{Megatron Bridge, published}
 \group{-2.24}{Qwen3.6-35B-A3B}
-\ours{-2.66}{28.8}{13,358}{8$\,\times\,$H200 NVL}
-\theirs{-3.08}{18.8}{8,750}{8$\,\times\,$H200 NVL}{Megatron Bridge, measured here}
+\ours{-2.66}{34.7}{16,095}{8$\,\times\,$H200 NVL}
+\theirs{-3.08}{19.3}{8,942}{8$\,\times\,$H200 NVL}{Megatron Bridge, measured here}
 \group{-3.62}{Qwen3-30B-A3B\textsuperscript{r}}
-\ours{-4.04}{33.5}{14,237}{8$\,\times\,$H200 NVL}
+\ours{-4.04}{36.8}{15,629}{8$\,\times\,$H200 NVL}
 \theirs{-4.46}{30.3}{13,011}{16$\,\times\,$H100 SXM}{Megatron Bridge, published}
 \draw[axisline] (0,0.10) -- (0,-5.02);
 \end{tikzpicture}

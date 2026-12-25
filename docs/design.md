@@ -20,7 +20,7 @@ The five ideas are the answers in five places. The first four are about speed, t
 | 4. Touch memory once, do nothing twice | `kernels/`; `engine/`: `graph`, `gradients`, `loss` |
 | 5. Fast, but the same numbers | `tests/`, `engine/update.py`, `checkpoint.py` |
 
-The numbers below were measured on H200 GPUs with the engine that Mantle is written from ([measurements](measurements.md)).
+The numbers below were measured on H200 GPUs, most of them with the engine that Mantle is written from ([measurements](measurements.md)).
 
 ## 1. The order is known, so everything is scheduled ahead
 
@@ -57,7 +57,7 @@ one copy per group of four. Through host memory that both sides map, the slow li
 direct copy from GPU to GPU 10.
 
 **Its limit.** A group has to hold the weights once. And since a step's traffic between the groups is fixed, small steps pay for it: a 35B
-mixture of experts reached 29% of the peak with 256 conversations per step and 23% with 64.
+mixture of experts reaches 35% of the peak with 256 conversations per step and 29% with 64.
 
 ## 3. Move weights or tokens, whichever is faster
 
@@ -66,12 +66,13 @@ A matrix product needs weights and activations on the same GPU, so one of them h
 - A dense layer has 0.8 GB of weights that every token goes through, and they can be fetched ahead of time, underneath the computation.
   The weights come to the tokens.
 - The experts of a mixture-of-experts layer have 1.6 GB, of which a token uses 8/256. The experts stay on the GPUs that own them and the
-  tokens go there, 55 MB per GPU and micro-batch. Tokens cannot be sent ahead of time, so this pays only when they are much the smaller side.
+  tokens go there, 55 MB per GPU for 5,000 tokens. Tokens cannot be sent ahead of time, so this pays only when they are much the smaller side.
 
-**What follows.** No kind of parallelism is assumed; the ratio decides (`engine.expert_parallel: auto`).
+**What follows.** No kind of parallelism is assumed; the two sizes decide (`engine.expert_parallel: auto`).
 
-**Evidence.** What it gained followed the expert parameters per layer and token of the micro-batch: +21% at 146k, +8% at 110k, +6 to +9% at
-47k, -8% at 26k. Frozen experts have no gradient to sum, so with LoRA their weights are cheaper to move than the tokens.
+**Evidence.** A 35B with 805 million expert parameters per layer gained 31% from moving the tokens with 5,500 of them per micro-batch and 18% with
+20,000. A 30B with 604 million gained 12% with 5,500 and lost 9% with 17,000 and 14% with 23,000. Frozen experts have no gradient to sum, so with
+LoRA their weights are cheaper to move than the tokens.
 
 ## 4. Touch memory once, do nothing twice
 

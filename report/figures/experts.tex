@@ -1,17 +1,17 @@
 % SPDX-License-Identifier: LicenseRef-MITNC-1.0
 \begin{tikzpicture}[x=1cm,y=1cm]
-\newcommand{\cm}[3]{\shade[bottom color=maindeep,top color=mainlight] \colpath{#1}{#2*0.030}{0.86}; \node[anchor=south,fill=panelbg,inner sep=1pt,outer sep=1.2pt] at (#1,{#2*0.030}) {\textbf{#3}};}
-\newcommand{\co}[5]{\fill[#4] \colpath{#1}{#2*0.030}{0.86}; \node[anchor=south,fill=panelbg,inner sep=1pt,outer sep=1.2pt,align=center] at (#1,{#2*0.030}) {#5\textbf{#3}};}
+\newcommand{\cm}[3]{\shade[bottom color=maindeep,top color=mainlight] \colpath{#1}{#2*0.025}{0.86}; \node[anchor=south,fill=panelbg,inner sep=1pt,outer sep=1.2pt] at (#1,{#2*0.025}) {\textbf{#3}};}
+\newcommand{\co}[5]{\fill[#4] \colpath{#1}{#2*0.025}{0.86}; \node[anchor=south,fill=panelbg,inner sep=1pt,outer sep=1.2pt,align=center] at (#1,{#2*0.025}) {#5\textbf{#3}};}
 \newcommand{\x}[1]{\textcolor{maindeep}{\textbf{#1$\times$}}\\[-1pt]}
 \newcommand{\under}[2]{\node[anchor=north,text=inksoft,inner sep=2pt] at (#1,0) {#2};}
 \newcommand{\name}[2]{\node[anchor=north,inner sep=2pt] at (#1,-0.34) {#2};}
-\foreach \v/\l in {40/40K,80/80K,120/120K} { \draw[hair] (0,{\v*0.030}) -- (14.1,{\v*0.030}); \node[anchor=east,text=inksoft] at (-0.05,{\v*0.030}) {\l}; }
-\cm{0.65}{106.864}{106,864} \cm{1.80}{113.526}{113,526}
-\co{3.25}{69.998}{69,998}{bridge}{\x{1.53}} \co{4.40}{72.641}{72,641}{bridge}{\x{1.56}}
+\foreach \v/\l in {40/40K,80/80K,120/120K} { \draw[hair] (0,{\v*0.025}) -- (14.1,{\v*0.025}); \node[anchor=east,text=inksoft] at (-0.05,{\v*0.025}) {\l}; }
+\cm{0.65}{128.762}{128,762} \cm{1.80}{134.745}{134,745}
+\co{3.25}{71.537}{71,537}{bridge}{\x{1.80}} \co{4.40}{72.769}{72,769}{bridge}{\x{1.85}}
 \co{5.75}{77.994}{77,994}{other}{} \co{7.00}{51.048}{51,048}{other}{}
 \under{0.65}{fp32}\under{1.80}{bf16}\under{3.25}{fp32}\under{4.40}{bf16}\under{5.75}{bf16}\under{7.00}{fp32}
 \name{1.225}{\mantle}\name{3.825}{Megatron Bridge}\name{5.75}{Halo}\name{7.00}{FSDP2}
-\cm{9.05}{84.366}{84,366} \co{10.75}{51.106}{51,106}{bridge}{\x{1.65}} \co{12.30}{38.654}{38,654}{other}{} \co{13.50}{14.849}{14,849}{other}{}
+\cm{9.05}{106.448}{106,448} \co{10.75}{52.266}{52,266}{bridge}{\x{2.04}} \co{12.30}{38.654}{38,654}{other}{} \co{13.50}{14.849}{14,849}{other}{}
 \under{9.05}{fp32}\under{10.75}{fp32}\under{12.30}{bf16}\under{13.50}{fp32}
 \name{9.05}{\mantle}\name{10.75}{Megatron Bridge}\name{12.30}{Halo}\name{13.50}{FSDP2}
 \draw[axisline] (0,0) -- (7.65,0); \draw[axisline] (8.35,0) -- (14.1,0);

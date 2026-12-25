@@ -4,19 +4,19 @@
   \node[anchor=west,on panel] at ({#3*0.103+0.06},#1) {\textbf{#3\%}\enspace\textcolor{inksoft}{#4 tokens/s\enspace(#5 per GPU)}};}
 \newcommand{\group}[2]{\node[anchor=east,text=inksoft,font=\sffamily\itshape\scriptsize] at (-0.12,#1) {#2};}
 \foreach \v in {0,20,40,60} { \draw[hair] ({\v*0.103},0.16) -- ({\v*0.103},-6.12); \node[anchor=north,text=inksoft] at ({\v*0.103},-6.12) {\v\%}; }
-\group{0}{full fine-tuning}
-\res{-0.40}{Qwen3-14B}{60.4}{47,222}{5,903}{barm}
-\res{-0.80}{Qwen3.8-27B}{55.0}{23,771}{2,971}{barm}
-\res{-1.20}{Qwen3-32B\textsuperscript{r}}{53.4}{18,227}{2,278}{barm}
-\res{-1.60}{Qwen3.5-9B, four H200 SXM}{51.1}{42,265}{10,566}{barm}
+\group{0.00}{full fine-tuning}
+\res{-0.40}{Qwen3-14B}{60.5}{47,340}{5,918}{barm}
+\res{-0.80}{Qwen3.5-9B}{56.3}{78,604}{9,826}{barm}
+\res{-1.20}{Qwen3-32B\textsuperscript{r}}{56.0}{19,127}{2,391}{barm}
+\res{-1.60}{Qwen3.8-27B}{55.2}{23,882}{2,985}{barm}
 \group{-2.10}{full fine-tuning, mixture of experts}
-\res{-2.50}{Qwen3-30B-A3B\textsuperscript{r}}{33.5}{113,894}{14,237}{barm}
-\res{-2.90}{Qwen3.6-35B-A3B}{28.8}{106,864}{13,358}{barm}
+\res{-2.50}{Qwen3-30B-A3B\textsuperscript{r}}{36.8}{125,033}{15,629}{barm}
+\res{-2.90}{Qwen3.6-35B-A3B}{34.7}{128,762}{16,095}{barm}
 \group{-3.40}{LoRA, rank 16}
-\res{-3.80}{Qwen3-14B}{57.0}{66,277}{8,285}{barsoft}
-\res{-4.20}{Qwen3-32B\textsuperscript{r}}{53.8}{27,310}{3,414}{barsoft}
-\res{-4.60}{Qwen3.8-27B}{51.0}{33,322}{4,165}{barsoft}
+\res{-3.80}{Qwen3-32B\textsuperscript{r}}{57.7}{29,290}{3,661}{barsoft}
+\res{-4.20}{Qwen3-14B}{57.6}{67,018}{8,377}{barsoft}
+\res{-4.60}{Qwen3.8-27B}{54.4}{35,196}{4,399}{barsoft}
 \group{-5.10}{LoRA, rank 16, mixture of experts}
-\res{-5.50}{Qwen3.6-35B-A3B\textsuperscript{r}}{29.6}{163,568}{20,446}{barsoft}
+\res{-5.50}{Qwen3.6-35B-A3B}{32.2}{177,864}{22,233}{barsoft}
 \draw[axisline] (0,0.16) -- (0,-6.12);
 \end{tikzpicture}
